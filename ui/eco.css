@@ -1,0 +1,314 @@
+/* Тема «эко»: самый экономный режим ari.
+   Ни анимаций, ни переходов, ни живого фона и узора: только плоские
+   поверхности. Всё, что может перерисовываться само по себе, выключено.
+   CSS — только слой отображения; тему включает Rust через data-theme="eco". */
+
+html[data-theme="eco"] {
+  /* палитра: чистый чёрный OLED, графитовые поверхности, белый текст.
+     Ни одного зелёного: акцент нейтральный, как выключенный свет. */
+  --ink: #d4d4d4;
+  --ink-strong: #f4f4f4;
+  --ink-dim: #9e9e9e;
+  --ink-faint: #707070;
+  --heart: #e6e6e6;
+  --pink: #1a1a1a;
+  --pink-deep: #e6e6e6;
+  --blue: #161616;
+  --blue-deep: #bdbdbd;
+  --lilac: #1c1c1c;
+  --line: rgba(255, 255, 255, .12);
+
+  --eco-bg: #000000;
+  --eco-surface: #000000;
+  --eco-surface-2: #171717;
+  --eco-line: #262626;
+  --eco-accent: #e6e6e6;
+  --eco-accent-hover: #ffffff;
+  --eco-accent-soft: rgba(255, 255, 255, .10);
+  --eco-accent-ink: #ededed;
+  --eco-on-accent: #000000;
+
+  /* шар темы: чёрная основа и серые пятна, без движения и без цвета */
+  --orb-base: #111111;
+  --orb-c1: rgba(255, 255, 255, .14);
+  --orb-c2: rgba(190, 190, 190, .12);
+  --orb-c3: rgba(220, 220, 220, .10);
+  --orb-c4: rgba(255, 255, 255, .08);
+  --orb-m1: rgba(255, 255, 255, .25);
+  --orb-m2: rgba(210, 210, 210, .22);
+  --orb-m3: rgba(180, 180, 180, .18);
+  --orb-m4: rgba(230, 230, 230, .20);
+  --orb-m5: rgba(160, 160, 160, .16);
+  --orb-inset-dark: rgba(0, 0, 0, .55);
+  --orb-inset-light: rgba(255, 255, 255, .14);
+
+  /* искры загрузки: серебристый голубой, единственный цвет в чёрной теме */
+  --load-a: #8fbdd8;
+  --load-b: #eaf8ff;
+  --load-c: #7aa9c9;
+  --load-d: #d6eefb;
+
+  color-scheme: dark;
+}
+
+html[data-theme="eco"],
+html[data-theme="eco"] body {
+  background: var(--eco-bg) !important;
+  color: var(--ink);
+}
+
+/* главный выигрыш: ни одного кадра анимации и ни одного перехода */
+html[data-theme="eco"] *,
+html[data-theme="eco"] *::before,
+html[data-theme="eco"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* тяжёлые эффекты не нужны: ни теней, ни фильтров, ни размытия */
+html[data-theme="eco"] * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* живой фон, узор и декоративные блики скрываем полностью, а не замораживаем:
+   так WebView2 не держит большие слои в памяти */
+html[data-theme="eco"] .ari-bg,
+html[data-theme="eco"] .pattern,
+html[data-theme="eco"] .sidebar::after,
+html[data-theme="eco"] .column::after,
+html[data-theme="eco"] .start::before,
+html[data-theme="eco"] .orb-wrap::before {
+  display: none !important;
+}
+
+/* фокус остаётся заметным без теней */
+html[data-theme="eco"] button:focus-visible,
+html[data-theme="eco"] input:focus-visible,
+html[data-theme="eco"] .bookmark:focus-visible,
+html[data-theme="eco"] .settings .dropdown button:focus-visible {
+  outline: 2px solid var(--eco-accent);
+  outline-offset: 2px;
+}
+
+/* у адресной строки фокус показывает сам бар: белая рамка внутри него лишняя */
+html[data-theme="eco"] .address input:focus-visible {
+  outline: none;
+}
+
+/* ---- сайдбар ---- */
+
+html[data-theme="eco"] .dot.close { background: #6b6b6b; }
+html[data-theme="eco"] .dot.minimize { background: #555555; }
+html[data-theme="eco"] .dot.maximize { background: #404040; }
+html[data-theme="eco"] .dot::before { color: rgba(255, 255, 255, .8); }
+html[data-theme="eco"] .dot:hover { opacity: .85; transform: none; }
+
+html[data-theme="eco"] .menu-lines i { background: var(--ink-dim); }
+html[data-theme="eco"] .nav button { color: var(--ink-dim); }
+html[data-theme="eco"] .nav button:hover { background: var(--eco-surface-2); }
+html[data-theme="eco"] .nav button:active { transform: none; }
+
+html[data-theme="eco"] .address {
+  border-color: var(--eco-line);
+  background: var(--eco-surface);
+}
+html[data-theme="eco"] .address input { color: var(--ink-strong); }
+/* перелив загрузки — единственное исключение из «ни одного кадра анимации»:
+   он живёт только пока грузится страница */
+html[data-theme="eco"] .address.loading::after {
+  animation: address-flow 1.4s linear infinite !important;
+}
+html[data-theme="eco"] .zoom-badge { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .zoom-badge:hover { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+
+html[data-theme="eco"] .bookmark,
+html[data-theme="eco"] .bookmark:nth-child(2),
+html[data-theme="eco"] .bookmark:nth-child(3) {
+  border-color: var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .bookmark:hover {
+  transform: none;
+  background: var(--eco-surface-2);
+}
+html[data-theme="eco"] .bookmark .plus { color: var(--eco-accent); }
+html[data-theme="eco"] .bookmark:hover .plus { transform: none; }
+html[data-theme="eco"] .bookmark-remove { background: var(--eco-surface-2); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .bookmark-remove:hover { background: var(--eco-accent-soft); }
+
+html[data-theme="eco"] .tab {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .tab:hover { background: var(--eco-surface-2); color: var(--ink); }
+html[data-theme="eco"] .tab.active {
+  border-color: var(--eco-line);
+  border-left-color: var(--eco-accent);
+  background: var(--eco-surface);
+  color: var(--ink-strong);
+}
+html[data-theme="eco"] .tab-icon.fallback { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .tab-audio:hover { background: var(--eco-surface-2); color: var(--ink-strong); }
+html[data-theme="eco"] .tab-close:hover { background: var(--eco-surface-2); color: var(--eco-accent-ink); }
+
+html[data-theme="eco"] .new-tab { color: var(--ink-dim); }
+html[data-theme="eco"] .new-tab:hover { background: var(--eco-surface-2); color: var(--ink-strong); }
+html[data-theme="eco"] .new-tab .plus { background: var(--eco-accent-soft); }
+html[data-theme="eco"] .new-tab .plus::before,
+html[data-theme="eco"] .new-tab .plus::after { background: var(--eco-accent-ink); }
+html[data-theme="eco"] .new-tab:hover .plus { transform: none; }
+
+/* ---- стартовая страница ---- */
+
+html[data-theme="eco"] .orb-big { filter: none; }
+/* белый логотип: один SVG на большой знак и на значок в поиске */
+html[data-theme="eco"] .ari-orb {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: url("icons/ari-eco.svg") center / contain no-repeat;
+}
+html[data-theme="eco"] .ari-orb::before,
+html[data-theme="eco"] .ari-orb::after { display: none !important; }
+html[data-theme="eco"] .resume {
+  border-color: var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--ink-strong);
+}
+html[data-theme="eco"] .resume:hover {
+  transform: none;
+  background: var(--eco-surface-2);
+}
+
+/* ---- меню ---- */
+
+html[data-theme="eco"] .column,
+html[data-theme="eco"] .column:nth-child(2),
+html[data-theme="eco"] .column:nth-child(3),
+html[data-theme="eco"] .column:nth-child(4) {
+  border-color: var(--eco-line);
+  background: var(--eco-surface);
+}
+html[data-theme="eco"] .column h2,
+html[data-theme="eco"] .column:nth-child(1) h2,
+html[data-theme="eco"] .column:nth-child(2) h2,
+html[data-theme="eco"] .column:nth-child(3) h2,
+html[data-theme="eco"] .column:nth-child(4) h2 { color: var(--ink-dim); }
+html[data-theme="eco"] .column h2 .sticker {
+  opacity: .55;
+  filter: grayscale(1) !important;
+}
+
+html[data-theme="eco"] .add { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .add:hover { background: var(--eco-accent-soft); transform: none; }
+html[data-theme="eco"] .item:hover { background: var(--eco-surface-2); }
+html[data-theme="eco"] .badge { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .meta b { color: var(--ink-strong); }
+html[data-theme="eco"] .meta small.done { color: var(--ink-dim); }
+html[data-theme="eco"] .remove:hover { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+
+html[data-theme="eco"] .clear {
+  border-color: var(--eco-line);
+  background: var(--eco-surface-2);
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .clear:hover,
+html[data-theme="eco"] .clear.filling { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+
+html[data-theme="eco"] .settings dl div { border-bottom-color: var(--eco-line); }
+html[data-theme="eco"] .settings dd { color: var(--ink-strong); }
+html[data-theme="eco"] .settings #search-engine:hover,
+html[data-theme="eco"] .settings #theme-picker:hover,
+html[data-theme="eco"] .settings #default-browser:hover,
+html[data-theme="eco"] .settings #download-dir:hover,
+html[data-theme="eco"] .settings #sounds-toggle:hover { background: var(--eco-accent-soft); }
+html[data-theme="eco"] .settings #sounds-toggle,
+html[data-theme="eco"] .settings #download-dir,
+html[data-theme="eco"] .settings #default-browser { background: var(--eco-accent-soft); color: var(--ink-strong); }
+html[data-theme="eco"] .settings .chevron { color: var(--ink-faint); }
+html[data-theme="eco"] .settings .dropdown {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+}
+html[data-theme="eco"] .settings .dropdown button { color: var(--ink); }
+html[data-theme="eco"] .settings .dropdown button:hover { background: var(--eco-surface-2); }
+html[data-theme="eco"] .settings .dropdown button[aria-selected="true"] {
+  background: var(--eco-accent-soft);
+  color: var(--eco-accent-ink);
+}
+html[data-theme="eco"] .note { color: var(--ink-faint); }
+
+/* ---- сейф ---- */
+
+html[data-theme="eco"] .vault-open { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .vault-open:hover { background: var(--eco-accent-soft); }
+html[data-theme="eco"] .vault-back,
+html[data-theme="eco"] .vault-lock {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .vault-back:hover,
+html[data-theme="eco"] .vault-lock:hover { background: var(--eco-surface-2); color: var(--ink-strong); }
+html[data-theme="eco"] .vault-form {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+}
+html[data-theme="eco"] .vault-form h3 { color: var(--ink-strong); }
+html[data-theme="eco"] .vault-hint { color: var(--ink-dim); }
+html[data-theme="eco"] .vault input { border-color: var(--eco-line); background: var(--eco-surface); }
+html[data-theme="eco"] .vault input:focus {
+  border-color: var(--eco-accent);
+  outline: 2px solid var(--eco-accent-soft);
+  outline-offset: 1px;
+}
+html[data-theme="eco"] input::placeholder { color: var(--ink-faint); }
+html[data-theme="eco"] .list::-webkit-scrollbar-thumb,
+html[data-theme="eco"] .column:nth-child(4)::-webkit-scrollbar-thumb { background: var(--eco-line); }
+html[data-theme="eco"] .vault-form button[type="submit"],
+html[data-theme="eco"] .vault-add-actions button[type="submit"] {
+  background: var(--eco-accent);
+  color: var(--eco-on-accent);
+}
+html[data-theme="eco"] .vault-form button[type="submit"]:hover,
+html[data-theme="eco"] .vault-add-actions button[type="submit"]:hover {
+  transform: none;
+  background: var(--eco-accent-hover);
+}
+html[data-theme="eco"] .vault-tools input { background: var(--eco-surface); }
+html[data-theme="eco"] .vault-tools button { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .vault-import button {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .vault-import button:hover { background: var(--eco-surface-2); color: var(--ink-strong); }
+html[data-theme="eco"] .vault-drop { border-color: var(--eco-accent); color: var(--ink-faint); }
+html[data-theme="eco"] .vault-remember { background: var(--eco-surface-2); color: var(--ink-dim); }
+html[data-theme="eco"] .vault-remember button {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--ink-dim);
+}
+html[data-theme="eco"] .vault-remember button[aria-pressed="true"] {
+  background: var(--eco-accent);
+  color: var(--eco-on-accent);
+}
+html[data-theme="eco"] .vault-add { border: 1px solid var(--eco-line); background: var(--eco-surface); }
+html[data-theme="eco"] .vault-add-actions button:hover { background: var(--eco-surface-2); }
+html[data-theme="eco"] .vault-entry { border: 1px solid var(--eco-line); background: var(--eco-surface); }
+html[data-theme="eco"] .vault-avatar { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .vault-meta b { color: var(--ink-strong); }
+html[data-theme="eco"] .vault-secret { color: var(--eco-accent-ink); }
+html[data-theme="eco"] .vault-actions button:hover { background: var(--eco-accent-soft); color: var(--eco-accent-ink); }
+html[data-theme="eco"] .vault-notice {
+  border: 1px solid var(--eco-line);
+  background: var(--eco-surface);
+  color: var(--eco-accent-ink);
+}

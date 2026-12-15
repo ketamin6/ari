@@ -1,0 +1,126 @@
+/* Общий живой фон ari: один рисунок на всё окно.
+   Каждая страница рисует свою часть в общих координатах окна:
+   --bg-shift = сдвиг левого края вебвью от левого края окна (0 или -290px).
+   Все слои привязаны к окну, а не к вебвью, поэтому стык панелей не виден.
+
+   База (вертикальный пастельный градиент) живёт в background каждого
+   документа: он не зависит от ширины, поэтому совпадает на всех панелях. */
+
+.ari-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ari-bg .layer {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* тёплые пятна: розовый, персиковый, коралловый */
+/* Слои шире окна с запасом: при масштабировании их край не должен
+   оказаться внутри окна и обрезать пятно света. transform-origin
+   закреплён на прежнем центре, поэтому анимация выглядит как раньше. */
+.ari-bg .warm {
+  left: calc(var(--bg-shift, 0px) - 420px);
+  top: -260px;
+  width: 4400px;
+  height: 2800px;
+  transform-origin: 1200px 750px;
+  background:
+    radial-gradient(560px 480px at 420px 360px, rgba(255, 126, 172, .62), transparent 70%),
+    radial-gradient(520px 460px at 1040px 620px, rgba(255, 162, 104, .58), transparent 72%),
+    radial-gradient(560px 500px at 260px 980px, rgba(255, 138, 188, .56), transparent 72%),
+    radial-gradient(480px 420px at 1320px 240px, rgba(255, 184, 132, .5), transparent 72%),
+    radial-gradient(560px 500px at 1820px 820px, rgba(255, 146, 182, .54), transparent 72%),
+    radial-gradient(500px 460px at 2140px 320px, rgba(255, 178, 126, .48), transparent 72%),
+    radial-gradient(540px 480px at 2600px 1050px, rgba(255, 156, 192, .52), transparent 72%),
+    radial-gradient(520px 460px at 2900px 520px, rgba(255, 174, 136, .46), transparent 72%);
+  animation: ari-warm 24s ease-in-out infinite;
+}
+
+/* прохладные пятна: небесный, мятный, лавандовый — ходят навстречу */
+.ari-bg .cool {
+  left: calc(var(--bg-shift, 0px) - 480px);
+  top: -320px;
+  width: 4800px;
+  height: 2800px;
+  transform-origin: 1300px 800px;
+  background:
+    radial-gradient(600px 520px at 640px 480px, rgba(108, 184, 234, .58), transparent 72%),
+    radial-gradient(560px 500px at 1400px 860px, rgba(112, 212, 188, .56), transparent 72%),
+    radial-gradient(600px 520px at 1160px 200px, rgba(162, 132, 238, .52), transparent 72%),
+    radial-gradient(520px 480px at 180px 1160px, rgba(122, 188, 242, .5), transparent 72%),
+    radial-gradient(560px 520px at 1980px 620px, rgba(128, 200, 238, .52), transparent 72%),
+    radial-gradient(520px 500px at 2280px 1120px, rgba(136, 218, 194, .48), transparent 72%),
+    radial-gradient(540px 500px at 2700px 300px, rgba(154, 142, 238, .48), transparent 72%),
+    radial-gradient(520px 480px at 3050px 900px, rgba(116, 196, 228, .46), transparent 72%);
+  animation: ari-cool 30s ease-in-out infinite;
+}
+
+/* Мягкий свет не должен обрезаться краем своего прямоугольника:
+   круг не успевал погаснуть до верхней границы и давал видимую линию.
+   Маска гасит свет до границы, рисунок в середине не меняется. */
+
+/* мягкий свет: медленно разгорается и гаснет */
+.ari-bg .glow {
+  left: calc(var(--bg-shift, 0px) + 120px);
+  top: 20px;
+  width: 1500px;
+  height: 1000px;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255, 255, 255, .6), rgba(255, 240, 250, .3) 42%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: ari-glow 14s ease-in-out infinite;
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+          mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+}
+
+/* волна света: медленно проходит по окну по диагонали */
+.ari-bg .sheen {
+  left: calc(var(--bg-shift, 0px) - 660px);
+  top: -700px;
+  width: 820px;
+  height: 2400px;
+  background: linear-gradient(90deg,
+    transparent 0%, rgba(255, 255, 255, .2) 30%,
+    rgba(255, 206, 234, .3) 48%, rgba(198, 232, 255, .26) 62%, transparent 100%);
+  mix-blend-mode: soft-light;
+  animation: ari-sheen 36s ease-in-out infinite;
+}
+
+/* все циклы замкнуты (0% = 100%), поэтому фаза зависит только от времени:
+   две страницы, загруженные в разное время, всё равно совпадают по рисунку */
+
+@keyframes ari-warm {
+  0%, 100% { transform: translate3d(-160px, 70px, 0) scale(.92); opacity: .75; }
+  50%      { transform: translate3d(150px, -90px, 0) scale(1.16); opacity: 1; }
+}
+
+@keyframes ari-cool {
+  0%, 100% { transform: translate3d(140px, -80px, 0) scale(.94); opacity: .7; }
+  50%      { transform: translate3d(-170px, 100px, 0) scale(1.18); opacity: 1; }
+}
+
+@keyframes ari-glow {
+  0%, 100% { opacity: .3; transform: scale(.88); }
+  50%      { opacity: .95; transform: scale(1.12); }
+}
+
+@keyframes ari-sheen {
+  0%, 100% { transform: translate3d(-360px, 0, 0) rotate(24deg); opacity: .25; }
+  50%      { transform: translate3d(380px, 0, 0) rotate(24deg); opacity: .8; }
+}
+
+/* узор-стикеры дышит вертикально: по горизонтали его нельзя двигать,
+   иначе на стыке панелей разъедется рисунок */
+@keyframes ari-pattern-drift {
+  0%, 100% { transform: translate3d(0, 10px, 0); }
+  50%      { transform: translate3d(0, -10px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ari-bg .layer { animation: none !important; }
+}

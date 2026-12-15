@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ari</title>
+<link rel="icon" type="image/svg+xml" href="icons/ari.svg">
+<style>
+  :root {
+    /* палитра темы «ария» (pastel) из основного ari */
+    --ink: #5a4058;
+    --ink-strong: #3f2a43;
+    --ink-dim: #7d607a;
+    --ink-faint: #9b7f98;
+    --heart: #b0497c;
+    --line: rgba(90, 50, 90, .1);
+    --pink: #f6d5e6;
+    --pink-deep: #d1669a;
+    --blue: #bedfe9;
+    --blue-deep: #5cb8d8;
+    --lilac: #c8b2d7;
+    /* меню начинается правее сайдбара: рисуем фон в общих координатах окна */
+    --bg-shift: -290px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    /* база одна на всё окно: меню больше не зависит от открытой вкладки */
+    background: linear-gradient(180deg, #ffe0ee 0%, #f7d4ec 36%, #e9ddf6 58%, #d5ecf2 80%, #ffe4d2 100%);
+    color: var(--ink);
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  }
+
+  /* фон не рисуем: меню показывает тот же живой фон, что и всё окно */
+  .panel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding: 32px;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  /* узор в общих координатах: под стеклом он даёт мягкие цветные разводы */
+  .pattern {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: url("decor/cute.svg") -65px 0 / 240px 240px repeat;
+    opacity: .6;
+    animation: ari-pattern-drift 90s ease-in-out infinite;
+  }
+
+  /* главный экран: фон совпадает со страницей, плавно проявляются только карточки */
+  html.fade-start .panel {
+    animation: menu-in 1.5s cubic-bezier(.16, .8, .3, 1) backwards;
+  }
+
+  /* сайт во вкладке: проявляем карточки. Фон и узор не анимируем: они общее
+     полотно с сайдбаром, и их затухание рвало непрерывность на стыке */
+  html.fade-page .panel {
+    animation: menu-in-page 1.9s cubic-bezier(.2, .7, .3, 1) backwards;
+  }
+
+  @keyframes menu-in {
+    /* только прозрачность; старт не с нуля, иначе карточки «моргают» */
+    from { opacity: .8; }
+    to { opacity: 1; }
+  }
+
+  @keyframes menu-in-page {
+    from { opacity: .25; }
+    to { opacity: 1; }
+  }
+
+
+  /* колонки-карточки: у каждой свой пастельный оттенок темы */
+  .columns {
+    display: grid;
+    width: 100%;
+    max-width: 1380px;
+    flex: 0 1 auto;
+    height: 75%;
+    min-height: 0;
+    margin: auto;
+    grid-template-columns:
+      minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 32px;
+  }
+
+  .column {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding: 15px 14px 12px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background:
+      linear-gradient(135deg, #fce9f3 0%, #fff1f8 100%) padding-box,
+      linear-gradient(135deg, #f6c8de, #cfe7f2) border-box;
+    box-shadow: 0 10px 30px rgba(120, 70, 110, .08);
+  }
+
+  .column:nth-child(2) {
+    background:
+      linear-gradient(135deg, #f2e8fb 0%, #faf3ff 100%) padding-box,
+      linear-gradient(135deg, #dcc8f5, #c6e6f0) border-box;
+  }
+
+  .column:nth-child(3) {
+    background:
+      linear-gradient(135deg, #e8f4fa 0%, #f2fbff 100%) padding-box,
+      linear-gradient(135deg, #bfe4f0, #d8e9f8) border-box;
+  }
+
+  .column:nth-child(4) {
+    background:
+      linear-gradient(135deg, #fdeee7 0%, #fff5ee 100%) padding-box,
+      linear-gradient(135deg, #f6d2bf, #e7c9ec) border-box;
+    /* низкое окно: настройки прокручиваются внутри карточки, а не прячутся */
+    overflow-y: auto;
+  }
+
+  .column:nth-child(4)::-webkit-scrollbar { width: 7px; }
+  .column:nth-child(4)::-webkit-scrollbar-thumb { background: rgba(155, 127, 152, .35); border-radius: 8px; }
+  .column:nth-child(4)::-webkit-scrollbar-track { background: transparent; }
+
+  /* мягкий перелив света внутри каждой карточки, у каждой своя фаза */
+  .column::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: linear-gradient(100deg,
+      transparent 30%, rgba(255, 214, 238, .55) 46%,
+      rgba(206, 236, 255, .45) 54%, transparent 70%);
+    background-size: 260% 100%;
+    animation: card-sheen 5.5s ease-in-out infinite;
+  }
+
+  .column:nth-child(2)::after { animation-delay: -1.4s; }
+  .column:nth-child(3)::after { animation-delay: -2.75s; }
+  .column:nth-child(4)::after { animation-delay: -4.1s; }
+
+  .column > * { position: relative; z-index: 1; }
+
+  @keyframes card-sheen {
+    0%, 100% { background-position: 0% 0; }
+    50% { background-position: 100% 0; }
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  h2 .sticker { width: 18px; height: 18px; flex: 0 0 18px; }
+
+  .column:nth-child(1) h2 { color: #b0497c; }
+  .column:nth-child(2) h2 { color: #7a5aa0; }
+  .column:nth-child(3) h2 { color: #3d7f9c; }
+  .column:nth-child(4) h2 { color: #a0614d; }
+
+  .list {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 4px;
+    overflow: auto;
+    padding-right: 3px;
+  }
+
+  .list::-webkit-scrollbar { width: 7px; }
+  .list::-webkit-scrollbar-thumb { background: rgba(155, 127, 152, .35); border-radius: 8px; }
+  .list::-webkit-scrollbar-track { background: transparent; }
+
+  .column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .column-head h2 { margin: 0; }
+
+  /* круглый «+» у заголовка */
+  .add {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #f5c6db;
+    color: #8a3f63;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+  }
+
+  .add:hover { background: #f0b2ce; transform: scale(1.08); }
+  .add:focus-visible { outline: 2px solid rgba(177, 91, 138, .55); outline-offset: 2px; }
+
+  .item {
+    display: flex;
+    min-height: 34px;
+    align-items: center;
+    border-radius: 10px;
+    transition: background .15s ease;
+  }
+
+  .item:hover { background: rgba(90, 50, 90, .06); }
+
+  .item .open {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .item img { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 5px; object-fit: contain; }
+
+  .badge {
+    display: grid;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    place-items: center;
+    border-radius: 5px;
+    background: rgba(209, 102, 154, .16);
+    color: var(--heart);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .meta { display: block; min-width: 0; }
+  .meta b, .meta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta b { color: #4a3348; font-size: 12.5px; font-weight: 600; }
+  .meta small { color: var(--ink-faint); font-size: 10.5px; }
+  .meta small.done { color: #5b8a6a; }
+  .meta small.fail { color: var(--heart); }
+
+  .remove {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    margin-right: 4px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-faint);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s ease, background .15s ease;
+  }
+
+  .item:hover .remove, .item:focus-within .remove { opacity: 1; }
+  .remove:hover { background: rgba(177, 73, 124, .18); color: #8a4a6a; }
+
+  .empty {
+    margin: 0;
+    padding: 16px 8px;
+    font-size: 12px;
+    text-align: center;
+    color: var(--ink-faint);
+  }
+
+  .clear {
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px 10px;
+    border: 1px solid rgba(90, 50, 90, .12);
+    border-radius: 999px;
+    background-color: #f9dcea;
+    background-image: linear-gradient(90deg, rgba(209, 102, 154, .3), rgba(177, 91, 138, .38));
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    color: var(--ink-dim);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, background-size .55s ease;
+  }
+
+  .clear:hover { background-color: #f4c9df; color: #4a3348; }
+  .clear.filling { background-size: 100% 100%; color: #4a3348; }
+  .clear:disabled { cursor: default; }
+
+  .settings dl { display: grid; gap: 2px; margin: 0; }
+  .settings dl div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 6px;
+    border-bottom: 1px solid rgba(90, 50, 90, .08);
+    font-size: 12px;
+  }
+  .settings dt { color: var(--ink-dim); }
+  .settings dd { margin: 0; color: #4a3348; font-weight: 600; }
+  .settings .picker { position: relative; }
+  .settings #search-engine,
+  .settings #theme-picker {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .settings #search-engine:hover,
+  .settings #theme-picker:hover,
+  .settings #default-browser:hover,
+  .settings #download-dir:hover,
+  .settings #sounds-toggle:hover { background: rgba(209, 102, 154, .14); }
+
+  /* папка загрузок: название папки и полный путь в подсказке */
+  .settings .download-row dd { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+  .settings #download-path {
+    overflow: hidden;
+    max-width: 92px;
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* маленькие кнопки «браузер по умолчанию», «папка» и «звуки» */
+  .settings #sounds-toggle,
+  .settings #download-dir,
+  .settings #default-browser {
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: rgba(209, 102, 154, .12);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .settings #search-engine:focus-visible,
+  .settings #theme-picker:focus-visible,
+  .settings .dropdown button:focus-visible { outline: 2px solid rgba(177, 91, 138, .55); outline-offset: 1px; }
+  .settings .chevron { color: var(--ink-faint); font-size: 11px; line-height: 1; }
+  .settings .dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 5;
+    display: grid;
+    min-width: 134px;
+    padding: 5px;
+    border-radius: 12px;
+    background: #fbe8f3;
+    box-shadow: 0 12px 28px rgba(120, 70, 110, .2);
+  }
+  .settings .dropdown[hidden] { display: none; }
+  .settings .dropdown button {
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #5a4058;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .settings .dropdown button:hover { background: #f7c9e0; }
+  .settings .dropdown button[aria-selected="true"] { background: #f5bdd8; font-weight: 700; }
+
+  /* список темы/поиска не выскакивает, а мягко проявляется */
+  .settings .dropdown:not([hidden]) {
+    transform-origin: top right;
+    animation: dropdown-in .45s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @keyframes dropdown-in {
+    from { opacity: 0; transform: translateY(-5px) scale(.98); }
+  }
+  .note { margin: 14px 6px 0; color: var(--ink-faint); font-size: 11px; line-height: 1.5; }
+
+  /* сейф паролей: без фона, поверх лежат карточки */
+  .vault-open {
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: rgba(209, 102, 154, .14);
+    color: #8a3f63;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .vault-open:hover { background: rgba(209, 102, 154, .26); }
+
+  /* пока открыт сейф, колонки меню под ним не видны: сквозь панель видно страницу */
+  .panel.vault-shown .columns { visibility: hidden; }
+
+  .vault {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding: 16px 22px 20px;
+    background: transparent;
+  }
+  .vault[hidden] { display: none; }
+
+  .vault-head {
+    display: flex;
+    width: 100%;
+    max-width: 720px;
+    align-items: center;
+    gap: 12px;
+    margin: 0 auto 14px;
+  }
+  .vault-head h2 { margin: 0; font-size: 20px; letter-spacing: .2px; text-transform: none; color: var(--ink-strong); }
+  .vault-back, .vault-lock {
+    display: grid;
+    height: 34px;
+    padding: 0 14px;
+    place-items: center;
+    border: 0;
+    border-radius: 999px;
+    background: #fffafd;
+    box-shadow: 0 4px 14px rgba(120, 70, 110, .1);
+    color: var(--ink-dim);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .vault-back { width: 34px; padding: 0; font-size: 15px; }
+  .vault-lock { margin-left: auto; }
+  /* display: grid у кнопки перебивает [hidden] из браузера */
+  .vault-back[hidden], .vault-lock[hidden] { display: none; }
+  .vault-back:hover, .vault-lock:hover { background: #fff; color: var(--ink-strong); }
+
+  .vault-body {
+    display: flex;
+    width: 100%;
+    max-width: 720px;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 auto;
+  }
+
+  /* карточки формы: шар, крупный заголовок, поля */
+  .vault-form {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 26px 24px 22px;
+    border-radius: 20px;
+    background: #fffafd;
+    box-shadow: 0 16px 40px rgba(120, 70, 110, .12);
+    text-align: center;
+  }
+  .vault-form[hidden] { display: none; }
+  .vault-orb { width: 58px; height: 58px; margin-bottom: 2px; }
+  .vault-form h3 { margin: 0; font-size: 18px; color: var(--ink-strong); }
+  .vault-hint { max-width: 460px; margin: 0 0 4px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
+
+  .vault input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 13px;
+    border: 1px solid rgba(90, 50, 90, .12);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink-strong);
+    font: inherit;
+    outline: none;
+  }
+  .vault-form input { max-width: 380px; }
+  .vault input:focus { border-color: rgba(209, 102, 154, .55); box-shadow: 0 0 0 3px rgba(209, 102, 154, .12); }
+
+  .vault-form button[type="submit"], .vault-add-actions button[type="submit"] {
+    margin-top: 4px;
+    padding: 11px 26px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f0b2cf, #dfa8e0);
+    color: #4a2340;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease, transform .15s ease;
+  }
+  .vault-form button[type="submit"]:hover, .vault-add-actions button[type="submit"]:hover { filter: brightness(1.05); transform: translateY(-1px); }
+
+  .vault-unlocked { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 10px; }
+  .vault-unlocked[hidden] { display: none; }
+
+  .vault-tools { display: flex; gap: 8px; }
+  .vault-tools input { flex: 1; border-radius: 999px; background: #fffafd; }
+  .vault-tools button {
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f6d5e6, #bedfe9);
+    color: #4a2340;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .vault-tools button:hover { filter: brightness(1.04); }
+
+  .vault-import { display: flex; gap: 8px; }
+  .vault-import input { flex: 1; }
+  .vault-import button { padding: 0 14px; border: 0; border-radius: 10px; background: #fffafd; color: var(--ink-dim); font: inherit; cursor: pointer; }
+  .vault-import button:hover { background: #fff; color: var(--ink-strong); }
+  .vault-drop { display: grid; place-items: center; padding: 12px; border: 1.5px dashed rgba(209, 102, 154, .4); border-radius: 12px; color: var(--ink-faint); font-size: 12px; }
+
+  .vault-remember { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .45); color: var(--ink-dim); font-size: 12px; }
+  .vault-remember button { padding: 4px 12px; border: 0; border-radius: 999px; background: #f5c6db; color: #7a4058; font: inherit; font-weight: 600; cursor: pointer; }
+  .vault-remember button[aria-pressed="true"] { background: linear-gradient(135deg, #f0b2cf, #dfa8e0); color: #4a2340; }
+
+  .vault-add { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: #fffafd; box-shadow: 0 8px 22px rgba(120, 70, 110, .08); }
+  .vault-add[hidden] { display: none; }
+  .vault-add-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .vault-add-actions button { padding: 7px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-dim); font: inherit; cursor: pointer; }
+  .vault-add-actions button:hover { background: rgba(90, 50, 90, .06); }
+  .vault-add-actions button[type="submit"] { margin-top: 0; padding: 8px 18px; }
+
+  .vault-list { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 8px; overflow: auto; padding-right: 2px; }
+
+  .vault-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #fffafd 0%, #fdf2f9 60%, #f3f6fd 100%);
+    box-shadow: 0 8px 22px rgba(120, 70, 110, .08);
+  }
+
+  .vault-avatar {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f6d5e6, #bedfe9);
+    color: #6a3f5c;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .vault-meta { display: grid; min-width: 0; flex: 1; gap: 1px; }
+  .vault-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #4a3348; }
+  .vault-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink-faint); }
+  .vault-secret { margin-top: 2px; font-family: Consolas, monospace; font-size: 12px; color: #7a4058; }
+
+  .vault-actions { display: flex; gap: 4px; }
+  .vault-actions button {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink-dim);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .vault-actions button:hover { background: rgba(209, 102, 154, .16); color: #8a3f63; }
+
+  .vault-notice {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    margin: 0;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #fffafd;
+    box-shadow: 0 8px 22px rgba(120, 70, 110, .16);
+    color: #8a3f63;
+    font-size: 12px;
+    transform: translateX(-50%);
+  }
+  button:focus-visible { outline: 2px solid rgba(177, 91, 138, .55); outline-offset: 2px; }
+
+  /* узкое окно: две колонки в ряд */
+  @media (max-width: 900px) {
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.fade-start .panel, html.fade-page .panel, html.fade-page .ari-bg, html.fade-page .pattern, .column::after { animation: none; }
+    .clear { transition-duration: .01s; }
+  }
+</style>
+<link rel="stylesheet" href="background.css">
+<link rel="stylesheet" href="orb.css">
+<link rel="stylesheet" href="adaptive.css">
+<link rel="stylesheet" href="eco.css">
+</head>
+<body>
+  <div class="ari-bg" aria-hidden="true">
+    <div class="layer warm sync"></div>
+    <div class="layer cool sync"></div>
+    <div class="layer sheen sync"></div>
+    <div class="layer glow sync"></div>
+  </div>
+  <div class="pattern"></div>
+
+  <main class="panel">
+
+
+    <div class="columns">
+      <section class="column">
+        <div class="column-head">
+          <h2><svg class="sticker" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2S4.4 15.6 4.4 10.6A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7.6 3.1c0 5-7.6 9.6-7.6 9.6Z" fill="#f6d5e6"/><path d="M12 20.2S4.4 15.6 4.4 10.6A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7.6 3.1c0 5-7.6 9.6-7.6 9.6Z" fill="none" stroke="#d1669a" stroke-opacity=".6" stroke-width="1.3"/><path d="M8.7 9.5c.3-1 1-1.6 2-1.9" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></svg>Закладки</h2>
+          <button class="add" type="button" data-action="add-bookmark" title="Добавить текущую страницу" aria-label="Добавить текущую страницу">+</button>
+        </div>
+        <div class="list" id="bookmarks"></div>
+      </section>
+
+      <section class="column">
+        <h2><svg class="sticker" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f6d5e6"/><circle cx="12" cy="12" r="9" fill="none" stroke="#d1669a" stroke-opacity=".55" stroke-width="1.3"/><circle cx="12" cy="12" r="6.4" fill="#fff9fd"/><path d="M12 8.2v4.1l2.9 1.8" fill="none" stroke="#5cb8d8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.15" fill="#d1669a"/><circle cx="9.3" cy="15.4" r=".85" fill="#d1669a" fill-opacity=".45"/><circle cx="14.7" cy="15.4" r=".85" fill="#d1669a" fill-opacity=".45"/></svg>История</h2>
+        <div class="list" id="history"></div>
+        <button class="clear" type="button" data-action="clear-history">Очистить историю</button>
+      </section>
+
+      <section class="column">
+        <h2><svg class="sticker" viewBox="0 0 24 24" aria-hidden="true"><g fill="#bedfe9"><ellipse cx="8.6" cy="10.4" rx="3.6" ry="2.8"/><ellipse cx="12.8" cy="9" rx="4.2" ry="3.3"/><ellipse cx="16.6" cy="10.8" rx="3.2" ry="2.6"/><rect x="5.4" y="9.8" width="14" height="4.4" rx="2.2"/></g><path d="M12.4 13.2v4.6m0 0-1.9-1.9m1.9 1.9 1.9-1.9" fill="none" stroke="#5cb8d8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Загрузки</h2>
+        <div class="list" id="downloads"></div>
+        <button class="clear" type="button" data-action="clear-downloads">Очистить список</button>
+      </section>
+
+      <section class="column settings">
+        <h2><svg class="sticker" viewBox="0 0 24 24" aria-hidden="true"><g fill="#c8b2d7"><circle cx="12" cy="6.6" r="3"/><circle cx="17.1" cy="10.3" r="3"/><circle cx="15.1" cy="16.3" r="3"/><circle cx="8.9" cy="16.3" r="3"/><circle cx="6.9" cy="10.3" r="3"/></g><circle cx="12" cy="12.4" r="2.2" fill="#ffd27a"/></svg>Настройки</h2>
+        <dl>
+          <div><dt>Тема</dt><dd class="picker">
+            <button id="theme-picker" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="theme-label">ария</span><span class="chevron">⌄</span>
+            </button>
+            <div class="dropdown" id="theme-options" role="listbox" hidden></div>
+          </dd></div>
+          <div><dt>Поиск</dt><dd class="picker">
+            <button id="search-engine" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="engine-label">DuckDuckGo</span><span class="chevron">⌄</span>
+            </button>
+            <div class="dropdown" id="search-options" role="listbox" hidden></div>
+          </dd></div>
+          <div><dt>Браузер</dt><dd><button id="default-browser" type="button">по умолчанию</button></dd></div>
+          <div><dt>Звуки</dt><dd><button id="sounds-toggle" type="button" aria-pressed="true">вкл</button></dd></div>
+          <div class="download-row"><dt>Скачивать</dt><dd><button id="download-dir" type="button" title="Выбрать папку">выбрать</button><span id="download-path"></span></dd></div>
+          <div><dt>Пароли</dt><dd><button class="vault-open" id="vault-open" type="button">открыть</button></dd></div>
+          <div><dt>Версия</dt><dd id="version">0.6.5</dd></div>
+        </dl>
+        <p class="note">Все данные остаются на этом компьютере.</p>
+      </section>
+    </div>
+    <section class="vault" id="vault" hidden aria-label="Пароли">
+      <header class="vault-head">
+        <button class="vault-back" id="vault-back" type="button" aria-label="Назад">←</button>
+        <h2>Пароли</h2>
+        <button class="vault-lock" id="vault-lock" type="button" hidden>Заблокировать</button>
+      </header>
+
+      <div class="vault-body">
+        <form class="vault-form" id="vault-unlock-form" hidden>
+          <span class="ari-orb vault-orb" aria-hidden="true"></span>
+          <h3>Открыть сейф</h3>
+          <p class="vault-hint">Введите мастер-пароль.</p>
+          <input id="vault-master" type="password" placeholder="Мастер-пароль" autocomplete="off">
+          <button type="submit">Открыть</button>
+        </form>
+
+        <form class="vault-form" id="vault-setup-form" hidden>
+          <span class="ari-orb vault-orb" aria-hidden="true"></span>
+          <h3>Создать сейф</h3>
+          <p class="vault-hint">Придумайте мастер-пароль: он запирает все остальные. Забудете — восстановить нельзя.</p>
+          <input id="vault-master-new" type="password" placeholder="Мастер-пароль" autocomplete="off">
+          <input id="vault-master-confirm" type="password" placeholder="Ещё раз" autocomplete="off">
+          <button type="submit">Создать сейф</button>
+        </form>
+
+        <div class="vault-unlocked" id="vault-unlocked" hidden>
+          <div class="vault-tools">
+            <input id="vault-search" type="search" placeholder="Поиск">
+            <button id="vault-add-toggle" type="button">+ запись</button>
+          </div>
+          <div class="vault-import">
+            <input id="vault-import-path" placeholder="Путь к CSV">
+            <button id="vault-import" type="button">Импорт</button>
+          </div>
+          <div class="vault-drop">…или перетащи CSV прямо в окно меню</div>
+          <div class="vault-remember">
+            <span>Вход без пароля</span>
+            <button id="vault-remember" type="button" aria-pressed="false">выключен</button>
+          </div>
+          <form class="vault-add" id="vault-add-form" hidden>
+            <input id="vault-site" placeholder="Сайт" required>
+            <input id="vault-login" placeholder="Логин">
+            <input id="vault-password" type="password" placeholder="Пароль">
+            <input id="vault-note" placeholder="Заметка">
+            <div class="vault-add-actions">
+              <button id="vault-add-cancel" type="button">Отмена</button>
+              <button type="submit">Сохранить</button>
+            </div>
+          </form>
+          <div class="vault-list" id="vault-list"></div>
+        </div>
+
+        <p class="vault-notice" id="vault-notice" hidden></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="background.js"></script>
+  <script>
+    const send = action => window.ipc && window.ipc.postMessage(action);
+    const byId = id => document.getElementById(id);
+    let state = { bookmarks: [], history: [], downloads: [] };
+
+    const engines = {};
+    let engine = 'duckduckgo';
+    const engineButton = byId('search-engine');
+    const engineOptions = byId('search-options');
+    const themes = {};
+    let theme = 'pastel';
+    const themeButton = byId('theme-picker');
+    const themeOptions = byId('theme-options');
+    // список поисковиков приходит из Rust: подписи и порядок живут там
+    const syncEngines = () => {
+      if (!state.engines || engineOptions.childElementCount) return;
+      for (const option of state.engines) engines[option.id] = option.label;
+      engineOptions.replaceChildren(...state.engines.map(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'option');
+        button.dataset.value = option.id;
+        button.textContent = option.label;
+        return button;
+      }));
+    };
+    const renderEngine = () => {
+      byId('engine-label').textContent = engines[engine] || engine;
+      engineButton.setAttribute('aria-expanded', String(!engineOptions.hidden));
+      engineOptions.querySelectorAll('button').forEach(option => {
+        option.setAttribute('aria-selected', String(option.dataset.value === engine));
+      });
+    };
+
+    // темы тоже приходят из Rust: меню только показывает список и шлёт выбор
+    const syncThemes = () => {
+      if (!state.themes || themeOptions.childElementCount) return;
+      for (const option of state.themes) themes[option.id] = option.label;
+      themeOptions.replaceChildren(...state.themes.map(option => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'option');
+        button.dataset.value = option.id;
+        button.textContent = option.label;
+        return button;
+      }));
+    };
+    const renderTheme = () => {
+      byId('theme-label').textContent = themes[theme] || theme;
+      themeButton.setAttribute('aria-expanded', String(!themeOptions.hidden));
+      themeOptions.querySelectorAll('button').forEach(option => {
+        option.setAttribute('aria-selected', String(option.dataset.value === theme));
+      });
+    };
+
+    const el = (tag, className, value) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (value != null) node.textContent = value;
+      return node;
+    };
+    const empty = message => el('p', 'empty', message);
+    const hostOf = url => {
+      try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+    };
+    const iconOf = url => {
+      try { return `https://icons.duckduckgo.com/ip3/${new URL(url).hostname}.ico`; } catch { return ''; }
+    };
+    const badge = title => el('span', 'badge', (title.trim()[0] || '?').toUpperCase());
+
+    const bookmarkItem = (bookmark, index) => {
+      const item = el('div', 'item');
+      const open = el('button', 'open');
+      open.type = 'button';
+
+      const icon = iconOf(bookmark.url);
+      if (icon) {
+        const image = document.createElement('img');
+        image.src = icon;
+        image.alt = '';
+        image.addEventListener('error', () => image.replaceWith(badge(bookmark.title)));
+        open.append(image);
+      } else {
+        open.append(badge(bookmark.title));
+      }
+
+      const meta = el('span', 'meta');
+      meta.append(el('b', null, bookmark.title), el('small', null, hostOf(bookmark.url)));
+      open.append(meta);
+      open.addEventListener('click', () => send(`open-bookmark ${index}`));
+      item.append(open);
+
+      const remove = el('button', 'remove', '×');
+      remove.type = 'button';
+      remove.title = 'Удалить закладку';
+      remove.setAttribute('aria-label', 'Удалить закладку');
+      remove.addEventListener('click', () => send(`remove-bookmark ${index}`));
+      item.append(remove);
+      return item;
+    };
+
+    const historyItem = (entry, index) => {
+      const item = el('div', 'item');
+      const open = el('button', 'open');
+      open.type = 'button';
+      const meta = el('span', 'meta');
+      meta.append(el('b', null, entry.title), el('small', null, entry.url));
+      open.append(meta);
+      open.title = entry.url;
+      open.addEventListener('click', () => send(`open-history ${index}`));
+      item.append(open);
+      return item;
+    };
+
+    const downloadItem = download => {
+      const item = el('div', 'item');
+      const row = el('div', 'open');
+      row.append(badge('↓'));
+      const meta = el('span', 'meta');
+      const status = download.done ? (download.ok ? 'готово' : 'ошибка') : 'загружается…';
+      const small = el('small', download.done ? (download.ok ? 'done' : 'fail') : null, status);
+      meta.append(el('b', null, download.name), small);
+      row.append(meta);
+      item.title = download.path;
+      item.append(row);
+      return item;
+    };
+
+    const render = () => {
+      const bookmarks = byId('bookmarks');
+      bookmarks.replaceChildren(
+        ...(state.bookmarks.length
+          ? state.bookmarks.map(bookmarkItem)
+          : [empty('Пока пусто')])
+      );
+
+      const history = byId('history');
+      history.replaceChildren(
+        ...(state.history.length
+          ? state.history.map(historyItem)
+          : [empty('История пуста')])
+      );
+
+      const downloads = byId('downloads');
+      downloads.replaceChildren(
+        ...(state.downloads.length
+          ? state.downloads.map(downloadItem)
+          : [empty('Загрузок нет')])
+      );
+
+      byId('version').textContent = state.version || '';
+      syncEngines();
+      engine = state.search_engine || 'duckduckgo';
+      renderEngine();
+      syncThemes();
+      theme = state.theme || 'pastel';
+      renderTheme();
+      const soundsButton = byId('sounds-toggle');
+      if (soundsButton) {
+        const on = state.sounds !== false;
+        soundsButton.textContent = on ? 'вкл' : 'выкл';
+        soundsButton.setAttribute('aria-pressed', String(on));
+      }
+      const downloadPath = byId('download-path');
+      if (downloadPath) {
+        const full = state.download_dir || '';
+        downloadPath.textContent = full.split(/[\\/]/).filter(Boolean).pop() || full;
+        downloadPath.title = full;
+      }
+    };
+
+    window.ari = {
+      renderData(data) {
+        state = data;
+        render();
+      },
+
+      show(mode = 'page') {
+        // меню открыли заново: списки выбора не должны висеть с прошлого раза
+        if (!engineOptions.hidden) {
+          engineOptions.hidden = true;
+          renderEngine();
+        }
+        if (!themeOptions.hidden) {
+          themeOptions.hidden = true;
+          renderTheme();
+        }
+        const panel = document.querySelector('.panel');
+        const root = document.documentElement;
+        root.classList.remove('fade-start', 'fade-page');
+        panel.classList.remove('in');
+        void panel.offsetWidth;
+        panel.classList.add('in');
+        root.classList.add(mode === 'start' ? 'fade-start' : 'fade-page');
+      }
+    };
+
+
+    byId('default-browser').addEventListener('click', () => send('set-default-browser'));
+    byId('sounds-toggle').addEventListener('click', () => send('set-sounds ' + (state.sounds === false ? 'on' : 'off')));
+    byId('download-dir').addEventListener('click', () => send('pick-download-dir'));
+
+    engineButton.addEventListener('click', () => {
+      engineOptions.hidden = !engineOptions.hidden;
+      // одновременно два списка держать нельзя: второй закрывает первый
+      if (!engineOptions.hidden && !themeOptions.hidden) {
+        themeOptions.hidden = true;
+        renderTheme();
+      }
+      renderEngine();
+    });
+    engineOptions.addEventListener('click', event => {
+      const option = event.target.closest('button[data-value]');
+      if (!option) return;
+      engine = option.dataset.value;
+      send(`set-search-engine ${engine}`);
+      engineOptions.hidden = true;
+      renderEngine();
+    });
+    themeButton.addEventListener('click', () => {
+      themeOptions.hidden = !themeOptions.hidden;
+      if (!themeOptions.hidden && !engineOptions.hidden) {
+        engineOptions.hidden = true;
+        renderEngine();
+      }
+      renderTheme();
+    });
+    themeOptions.addEventListener('click', event => {
+      const option = event.target.closest('button[data-value]');
+      if (!option) return;
+      theme = option.dataset.value;
+      send(`set-theme ${theme}`);
+      themeOptions.hidden = true;
+      renderTheme();
+    });
+    document.addEventListener('click', event => {
+      if (!engineOptions.hidden && !event.target.closest('.picker')) {
+        engineOptions.hidden = true;
+        renderEngine();
+      }
+      if (!themeOptions.hidden && !event.target.closest('.picker')) {
+        themeOptions.hidden = true;
+        renderTheme();
+      }
+    });
+
+    document.querySelectorAll('[data-action]').forEach(button => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.action;
+        if (action !== 'clear-history' && action !== 'clear-downloads') {
+          send(action);
+          return;
+        }
+        if (button.classList.contains('filling')) return;
+        button.classList.add('filling');
+        button.disabled = true;
+        setTimeout(() => {
+          send(action);
+          setTimeout(() => {
+            button.classList.remove('filling');
+            button.disabled = false;
+          }, 180);
+        }, 560);
+      });
+    });
+
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.panel')) send('close-menu');
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (!vaultEl.hidden) {
+        vaultEl.hidden = true;
+        document.querySelector('.panel').classList.remove('vault-shown');
+        return;
+      }
+      if (!engineOptions.hidden) {
+        engineOptions.hidden = true;
+        renderEngine();
+        return;
+      }
+      if (!themeOptions.hidden) {
+        themeOptions.hidden = true;
+        renderTheme();
+        return;
+      }
+      send('close-menu');
+    });
+
+    // сейф паролей: вся логика в Rust, JS только рисует
+    let vaultState = { exists: false, unlocked: false, remembered: false, entries: [] };
+    const vaultEl = byId('vault');
+    const noticeEl = byId('vault-notice');
+    let noticeTimer = null;
+    const toast = text => {
+      noticeEl.textContent = text;
+      noticeEl.hidden = !text;
+      clearTimeout(noticeTimer);
+      if (text) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 2600);
+    };
+
+    const vaultItem = entry => {
+      const row = document.createElement('div');
+      row.className = 'vault-entry';
+      row.dataset.id = entry.id;
+      const meta = document.createElement('div');
+      meta.className = 'vault-meta';
+      const site = document.createElement('b');
+      site.textContent = entry.site;
+      const login = document.createElement('small');
+      login.textContent = entry.login || 'без логина';
+      const secret = document.createElement('span');
+      secret.className = 'vault-secret';
+      secret.hidden = true;
+      meta.append(site, login, secret);
+      const avatar = document.createElement('span');
+      avatar.className = 'vault-avatar';
+      avatar.textContent = (entry.site[0] || '?').toUpperCase();
+      const actions = document.createElement('div');
+      actions.className = 'vault-actions';
+      const act = (label, title, handler) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.title = title;
+        button.addEventListener('click', handler);
+        return button;
+      };
+      actions.append(
+        act('⧉', 'Скопировать логин', () => send(`vault-copy-login ${entry.id}`)),
+        act('⧉·', 'Скопировать пароль', () => send(`vault-copy-password ${entry.id}`)),
+        act('◉', 'Показать пароль', () => {
+          if (secret.hidden) send(`vault-reveal ${entry.id}`);
+          else { secret.hidden = true; secret.textContent = ''; }
+        }),
+        act('×', 'Удалить', () => send(`vault-remove ${entry.id}`))
+      );
+      row.append(avatar, meta, actions);
+      return row;
+    };
+
+    const renderVault = () => {
+      byId('vault-unlock-form').hidden = !vaultState.exists || vaultState.unlocked;
+      byId('vault-setup-form').hidden = vaultState.exists || vaultState.unlocked;
+      byId('vault-unlocked').hidden = !vaultState.unlocked;
+      byId('vault-lock').hidden = !vaultState.unlocked;
+      const remember = byId('vault-remember');
+      remember.textContent = vaultState.remembered ? 'включён' : 'выключен';
+      remember.setAttribute('aria-pressed', String(!!vaultState.remembered));
+      const query = byId('vault-search').value.trim().toLowerCase();
+      const items = vaultState.entries.filter(entry =>
+        !query || entry.site.toLowerCase().includes(query) || entry.login.toLowerCase().includes(query));
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Пока пусто';
+      byId('vault-list').replaceChildren(...(items.length ? items.map(vaultItem) : [empty]));
+    };
+
+    window.ari.vaultData = data => {
+      vaultState = {
+        exists: !!data.exists,
+        unlocked: !!data.unlocked,
+        remembered: !!data.remembered,
+        entries: data.entries || []
+      };
+      renderVault();
+      if (data.notice) toast(data.notice);
+    };
+
+    window.ari.vaultSecret = (id, password) => {
+      const secret = byId('vault-list').querySelector(`[data-id="${id}"] .vault-secret`);
+      if (secret) { secret.textContent = password; secret.hidden = false; }
+    };
+
+    window.ari.openVault = () => {
+      vaultEl.hidden = false;
+      document.querySelector('.panel').classList.add('vault-shown');
+      renderVault();
+    };
+    byId('vault-open').addEventListener('click', () => window.ari.openVault());
+    byId('vault-import').addEventListener('click', () => {
+      const path = byId('vault-import-path').value.trim();
+      if (path) send(`vault-import-path ${path}`);
+    });
+    byId('vault-remember').addEventListener('click', () => {
+      send(vaultState.remembered ? 'vault-forget' : 'vault-remember');
+    });
+    byId('vault-back').addEventListener('click', () => {
+      vaultEl.hidden = true;
+      document.querySelector('.panel').classList.remove('vault-shown');
+    });
+    byId('vault-lock').addEventListener('click', () => send('vault-lock'));
+    byId('vault-search').addEventListener('input', renderVault);
+    byId('vault-add-toggle').addEventListener('click', () => {
+      const form = byId('vault-add-form');
+      form.hidden = !form.hidden;
+      if (!form.hidden) byId('vault-site').focus();
+    });
+    byId('vault-add-cancel').addEventListener('click', () => { byId('vault-add-form').hidden = true; });
+    byId('vault-add-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const site = byId('vault-site').value.trim();
+      if (!site) return;
+      send('vault-add ' + JSON.stringify({
+        site,
+        login: byId('vault-login').value,
+        password: byId('vault-password').value,
+        note: byId('vault-note').value
+      }));
+      for (const id of ['vault-site', 'vault-login', 'vault-password', 'vault-note']) byId(id).value = '';
+      byId('vault-add-form').hidden = true;
+    });
+    byId('vault-unlock-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const master = byId('vault-master').value;
+      if (master) send(`vault-unlock ${master}`);
+      byId('vault-master').value = '';
+    });
+    byId('vault-setup-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const first = byId('vault-master-new').value;
+      const second = byId('vault-master-confirm').value;
+      if (first !== second) { toast('пароли не совпадают'); return; }
+      if (first.length < 4) { toast('мастер-пароль слишком короткий'); return; }
+      send(`vault-create ${first}`);
+      byId('vault-master-new').value = '';
+      byId('vault-master-confirm').value = '';
+    });
+
+    send('ready');
+  </script>
+</body>
+</html>

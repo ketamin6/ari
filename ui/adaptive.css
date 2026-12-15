@@ -1,0 +1,561 @@
+/* Адаптивная тема: палитру по цвету сайта считает Rust.
+   CSS только подставляет готовые переменные в оболочку.
+   Все страницы используют одни и те же значения, поэтому фон и стык
+   панелей остаются непрерывными. */
+
+/* Цвета палитры зарегистрированы, чтобы смена темы под сайт была
+   плавной: transition умеет работать только с @property-свойствами.
+   Начальные значения совпадают с тёмной палитрой адаптива. */
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #efe7f1; }
+@property --ink-strong { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+@property --ink-dim { syntax: "<color>"; inherits: true; initial-value: #c2b5c8; }
+@property --ink-faint { syntax: "<color>"; inherits: true; initial-value: #94889c; }
+@property --adapt-bg-top { syntax: "<color>"; inherits: true; initial-value: hsl(318, 20%, 11%); }
+@property --adapt-bg-bottom { syntax: "<color>"; inherits: true; initial-value: hsl(288, 18%, 6%); }
+@property --adapt-surface { syntax: "<color>"; inherits: true; initial-value: hsla(318, 26%, 16%, .78); }
+@property --adapt-surface-2 { syntax: "<color>"; inherits: true; initial-value: hsla(318, 24%, 22%, .55); }
+@property --adapt-surface-solid { syntax: "<color>"; inherits: true; initial-value: hsl(318, 22%, 14%); }
+@property --adapt-border { syntax: "<color>"; inherits: true; initial-value: hsla(318, 40%, 82%, .15); }
+@property --adapt-hover { syntax: "<color>"; inherits: true; initial-value: hsla(318, 40%, 82%, .10); }
+@property --adapt-shadow { syntax: "<color>"; inherits: true; initial-value: rgba(0, 0, 0, .45); }
+@property --adapt-accent { syntax: "<color>"; inherits: true; initial-value: hsl(348, 76%, 72%); }
+@property --adapt-accent-soft { syntax: "<color>"; inherits: true; initial-value: rgba(238, 129, 151, .22); }
+@property --adapt-glow { syntax: "<color>"; inherits: true; initial-value: rgba(196, 150, 255, .30); }
+@property --adapt-brand-a { syntax: "<color>"; inherits: true; initial-value: hsl(338, 72%, 70%); }
+@property --adapt-brand-b { syntax: "<color>"; inherits: true; initial-value: hsl(280, 60%, 69%); }
+@property --adapt-brand-c { syntax: "<color>"; inherits: true; initial-value: hsl(225, 62%, 70%); }
+@property --adapt-on-brand { syntax: "<color>"; inherits: true; initial-value: #1b1018; }
+@property --adapt-aurora-a { syntax: "<color>"; inherits: true; initial-value: hsla(340, 80%, 65%, .50); }
+@property --adapt-aurora-b { syntax: "<color>"; inherits: true; initial-value: hsla(20, 80%, 68%, .34); }
+@property --adapt-aurora-c { syntax: "<color>"; inherits: true; initial-value: hsla(265, 70%, 68%, .44); }
+@property --adapt-aurora-d { syntax: "<color>"; inherits: true; initial-value: hsla(215, 70%, 68%, .36); }
+
+html[data-theme="adaptive"] {
+  /* 2,5 с: открываешь сайт, и палитра сайдбара, меню и стартовой
+     перетекает в его цвета, а не переключается рывком */
+  transition-property: --ink, --ink-strong, --ink-dim, --ink-faint,
+    --adapt-bg-top, --adapt-bg-bottom, --adapt-surface, --adapt-surface-2,
+    --adapt-surface-solid, --adapt-border, --adapt-hover, --adapt-shadow,
+    --adapt-accent, --adapt-accent-soft, --adapt-glow, --adapt-brand-a,
+    --adapt-brand-b, --adapt-brand-c, --adapt-on-brand, --adapt-aurora-a,
+    --adapt-aurora-b, --adapt-aurora-c, --adapt-aurora-d;
+  transition-duration: 2.5s;
+  transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+  /* старые имена палитры «арии» ведут на адаптивные цвета */
+  --heart: var(--adapt-accent);
+  --line: var(--adapt-border);
+  --pink: var(--adapt-brand-a);
+  --pink-deep: var(--adapt-accent);
+  --cyan: var(--adapt-brand-c);
+  --blue: var(--adapt-brand-c);
+  --blue-deep: var(--adapt-accent);
+  --lilac: var(--adapt-brand-b);
+
+  /* шар адаптивной темы собирается из её же палитры: светлая сиреневая
+     основа, розовое, голубое и тёплое пятна. Анимация шара не меняется.
+     Те же оттенки у иконки окна (icon_colors в src/main.rs). */
+  --orb-base: color-mix(in srgb, var(--adapt-brand-b) 45%, #fff);
+  --orb-c1: var(--adapt-brand-a);
+  --orb-c2: var(--adapt-brand-c);
+  --orb-c3: var(--adapt-accent);
+  --orb-c4: color-mix(in srgb, var(--adapt-glow) 65%, #fff);
+  --orb-m1: var(--adapt-accent);
+  --orb-m2: var(--adapt-brand-c);
+  --orb-m3: var(--adapt-brand-a);
+  --orb-m4: var(--adapt-brand-b);
+  --orb-m5: var(--adapt-glow);
+  --orb-inset-dark: rgba(18, 8, 26, .22);
+  --orb-inset-light: rgba(255, 255, 255, .45);
+}
+
+/* ---------- шар адаптивной темы ----------
+   Перерисован заново из цветов темы: сиреневая основа, тёплый розовый блик,
+   голубой край. Анимация прежняя: пятна ::before медленно скользят. */
+
+html[data-theme="adaptive"] .ari-orb {
+  background:
+    radial-gradient(58% 52% at 68% 34%, var(--adapt-accent), transparent 72%),
+    radial-gradient(52% 48% at 24% 72%, var(--adapt-brand-b), transparent 74%),
+    radial-gradient(56% 50% at 74% 80%, var(--adapt-brand-c), transparent 74%),
+    radial-gradient(46% 42% at 42% 20%, color-mix(in srgb, var(--adapt-accent) 45%, #fff), transparent 72%),
+    color-mix(in srgb, var(--adapt-brand-b) 38%, #fff);
+  box-shadow:
+    inset -6px -8px 14px rgba(40, 12, 40, .26),
+    inset 5px 7px 14px rgba(255, 255, 255, .5);
+}
+
+html[data-theme="adaptive"] .ari-orb::before {
+  background:
+    radial-gradient(44% 40% at 30% 36%, var(--adapt-brand-a), transparent 70%),
+    radial-gradient(48% 42% at 70% 46%, var(--adapt-brand-c), transparent 72%),
+    radial-gradient(42% 38% at 52% 78%, var(--adapt-accent), transparent 72%),
+    radial-gradient(40% 36% at 22% 66%, var(--adapt-brand-b), transparent 72%),
+    radial-gradient(38% 34% at 80% 70%, color-mix(in srgb, var(--adapt-glow) 70%, #fff), transparent 72%);
+  background-size: 180% 180%;
+  animation: ari-orb-shift 8s linear infinite;
+}
+
+html[data-theme="adaptive"] .ari-orb::after {
+  background:
+    radial-gradient(circle at 33% 27%, rgba(255, 255, 255, .45), transparent 36%),
+    radial-gradient(circle at 72% 88%, color-mix(in srgb, var(--adapt-accent) 40%, transparent), transparent 46%),
+    radial-gradient(circle at 50% 50%, transparent 58%, rgba(40, 10, 40, .22) 100%);
+}
+
+html[data-theme="adaptive"] { color-scheme: dark; }
+html[data-theme="adaptive"][data-adaptive-light] { color-scheme: light; }
+
+/* полотно: та же вертикаль на сайдбаре, стартовой и меню */
+html[data-theme="adaptive"] body {
+  background: linear-gradient(180deg, var(--adapt-bg-top) 0%, var(--adapt-bg-bottom) 100%);
+}
+
+/* пятна фона перекрашиваются в оттенки темы, координаты общие.
+   Четыре цвета авроры дают перелив похожих оттенков вместо одного розового. */
+html[data-theme="adaptive"] .ari-bg .warm {
+  background:
+    radial-gradient(640px 540px at 520px 340px, var(--adapt-aurora-a), transparent 70%),
+    radial-gradient(520px 480px at 1500px 720px, var(--adapt-aurora-b), transparent 72%),
+    radial-gradient(540px 480px at 250px 1080px, var(--adapt-aurora-a), transparent 72%),
+    radial-gradient(500px 460px at 2250px 380px, var(--adapt-aurora-b), transparent 72%);
+}
+
+html[data-theme="adaptive"] .ari-bg .cool {
+  background:
+    radial-gradient(600px 520px at 1120px 880px, var(--adapt-aurora-c), transparent 72%),
+    radial-gradient(560px 500px at 2050px 260px, var(--adapt-aurora-d), transparent 70%),
+    radial-gradient(540px 500px at 2900px 980px, var(--adapt-aurora-c), transparent 72%);
+}
+
+html[data-theme="adaptive"] .ari-bg .glow {
+  background: radial-gradient(circle at 50% 50%, var(--adapt-glow), transparent 68%);
+  mix-blend-mode: screen;
+}
+
+html[data-theme="adaptive"] .ari-bg .sheen {
+  background: linear-gradient(90deg, transparent 0%, var(--adapt-accent-soft) 48%, transparent 100%);
+  mix-blend-mode: soft-light;
+}
+
+/* узор-стикеры остаётся, но тише: он не спорит с цветом сайта */
+html[data-theme="adaptive"] .pattern,
+html[data-theme="adaptive"] .sidebar::after {
+  opacity: .32;
+}
+
+html[data-theme="adaptive"]:not([data-adaptive-light]) .pattern,
+html[data-theme="adaptive"]:not([data-adaptive-light]) .sidebar::after {
+  opacity: .16;
+}
+
+/* ---------- сайдбар ---------- */
+
+html[data-theme="adaptive"] .menu-lines i { background: var(--ink-strong); }
+
+html[data-theme="adaptive"] .nav button { color: var(--ink-dim); }
+html[data-theme="adaptive"] .nav button:hover { background: var(--adapt-hover); }
+
+/* адресная строка и закладки переливаются так же, как активная вкладка */
+html[data-theme="adaptive"] .address,
+html[data-theme="adaptive"] .bookmark,
+html[data-theme="adaptive"] .bookmark:nth-child(2),
+html[data-theme="adaptive"] .bookmark:nth-child(3) {
+  border-color: transparent;
+  background:
+    linear-gradient(120deg,
+      color-mix(in srgb, var(--adapt-brand-a) 26%, var(--adapt-surface-solid)) 0%,
+      color-mix(in srgb, var(--adapt-brand-b) 22%, var(--adapt-surface-solid)) 34%,
+      color-mix(in srgb, var(--adapt-brand-c) 26%, var(--adapt-surface-solid)) 67%,
+      color-mix(in srgb, var(--adapt-brand-a) 26%, var(--adapt-surface-solid)) 100%) padding-box,
+    linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c)) border-box;
+  background-size: 320% 100%, 100% 100%;
+  animation: tab-flow 9s ease-in-out infinite;
+  box-shadow: 0 5px 16px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .address { animation-delay: -1.5s; }
+
+/* линия под поиском берёт цвета темы, как активная вкладка */
+html[data-theme="adaptive"] {
+  --load-a: var(--adapt-brand-a);
+  --load-b: var(--adapt-brand-b);
+  --load-c: var(--adapt-brand-c);
+  --load-d: var(--adapt-brand-a);
+}
+html[data-theme="adaptive"] .bookmark:nth-child(2) { animation-delay: -3s; }
+html[data-theme="adaptive"] .bookmark:nth-child(3) { animation-delay: -6s; }
+
+html[data-theme="adaptive"] .bookmark,
+html[data-theme="adaptive"] .bookmark:nth-child(2),
+html[data-theme="adaptive"] .bookmark:nth-child(3) {
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .bookmark-remove {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .bookmark .plus { color: var(--adapt-accent); }
+
+html[data-theme="adaptive"] .tab {
+  border-color: var(--adapt-border);
+  background: var(--adapt-surface-2);
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .tab:hover {
+  background: var(--adapt-surface);
+  color: var(--ink);
+}
+
+/* активная вкладка переливается, как в теме «ария», но в цветах адаптива */
+html[data-theme="adaptive"] .tab.active {
+  border-color: transparent;
+  background:
+    linear-gradient(120deg,
+      color-mix(in srgb, var(--adapt-brand-a) 30%, var(--adapt-surface-solid)) 0%,
+      color-mix(in srgb, var(--adapt-brand-b) 26%, var(--adapt-surface-solid)) 34%,
+      color-mix(in srgb, var(--adapt-brand-c) 30%, var(--adapt-surface-solid)) 67%,
+      color-mix(in srgb, var(--adapt-brand-a) 30%, var(--adapt-surface-solid)) 100%) padding-box,
+    linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c)) border-box;
+  background-size: 320% 100%, 100% 100%;
+  color: var(--ink-strong);
+  box-shadow: 0 5px 16px var(--adapt-shadow);
+  animation: tab-flow 7s ease-in-out infinite;
+}
+
+html[data-theme="adaptive"] .tab.active::before {
+  background: var(--adapt-accent);
+}
+
+html[data-theme="adaptive"] .tab-close:hover {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .new-tab { color: var(--ink-dim); }
+html[data-theme="adaptive"] .new-tab:hover { background: var(--adapt-surface-2); color: var(--ink-strong); }
+html[data-theme="adaptive"] .new-tab .plus {
+  background: linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c));
+}
+html[data-theme="adaptive"] .new-tab .plus::before,
+html[data-theme="adaptive"] .new-tab .plus::after {
+  background: var(--adapt-on-brand);
+}
+
+html[data-theme="adaptive"] button:focus-visible {
+  outline-color: var(--adapt-accent);
+}
+
+/* ---------- стартовая ---------- */
+
+html[data-theme="adaptive"] .start::before {
+  background: radial-gradient(circle, var(--adapt-glow), transparent 68%);
+}
+
+html[data-theme="adaptive"] .resume {
+  border-color: var(--adapt-border);
+  background: var(--adapt-surface);
+  color: var(--ink-strong);
+  box-shadow: 0 5px 16px var(--adapt-shadow), inset 0 1px 0 var(--adapt-surface-2);
+}
+
+html[data-theme="adaptive"] .resume:hover {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 7px 20px var(--adapt-shadow), inset 0 1px 0 var(--adapt-surface-2);
+}
+
+/* ---------- меню ---------- */
+
+html[data-theme="adaptive"] .column {
+  background:
+    linear-gradient(var(--adapt-surface), var(--adapt-surface)) padding-box,
+    linear-gradient(135deg, var(--adapt-accent-soft), transparent 55%, var(--adapt-accent-soft)) border-box;
+  box-shadow: 0 10px 30px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .column:nth-child(2),
+html[data-theme="adaptive"] .column:nth-child(3),
+html[data-theme="adaptive"] .column:nth-child(4) {
+  background:
+    linear-gradient(var(--adapt-surface-2), var(--adapt-surface-2)) padding-box,
+    linear-gradient(135deg, var(--adapt-accent-soft), transparent 55%, var(--adapt-accent-soft)) border-box;
+}
+
+html[data-theme="adaptive"] .column::after {
+  /* только картинка: shorthand background сбросил бы background-size,
+     и блик из движущегося стал бы застывшей полосой */
+  background-image: linear-gradient(100deg,
+    transparent 28%, var(--adapt-accent-soft) 42%,
+    var(--adapt-glow) 50%, var(--adapt-accent-soft) 58%, transparent 74%);
+}
+
+html[data-theme="adaptive"] .column h2,
+html[data-theme="adaptive"] .column:nth-child(1) h2,
+html[data-theme="adaptive"] .column:nth-child(2) h2,
+html[data-theme="adaptive"] .column:nth-child(3) h2,
+html[data-theme="adaptive"] .column:nth-child(4) h2 {
+  color: var(--adapt-accent);
+}
+
+html[data-theme="adaptive"] .add {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .add:hover { background: var(--adapt-hover); }
+
+html[data-theme="adaptive"] .item:hover { background: var(--adapt-hover); }
+
+html[data-theme="adaptive"] .badge {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .meta b,
+html[data-theme="adaptive"] .settings dd,
+html[data-theme="adaptive"] .vault-meta b { color: var(--ink-strong); }
+
+html[data-theme="adaptive"] .remove:hover {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .clear {
+  border-color: var(--adapt-border);
+  background-color: var(--adapt-surface-2);
+  background-image: linear-gradient(90deg, var(--adapt-accent-soft), var(--adapt-accent-soft));
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .clear:hover,
+html[data-theme="adaptive"] .clear.filling {
+  background-color: var(--adapt-surface-solid);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .settings dl div { border-bottom-color: var(--adapt-border); }
+
+html[data-theme="adaptive"] .settings #search-engine:hover,
+html[data-theme="adaptive"] #theme-picker:hover,
+html[data-theme="adaptive"] #default-browser:hover,
+html[data-theme="adaptive"] #sounds-toggle:hover { background: var(--adapt-accent-soft); }
+
+html[data-theme="adaptive"] .settings #default-browser,
+html[data-theme="adaptive"] .settings #sounds-toggle {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .settings .dropdown {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 12px 28px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .settings .dropdown button { color: var(--ink); }
+html[data-theme="adaptive"] .settings .dropdown button:hover { background: var(--adapt-accent-soft); }
+html[data-theme="adaptive"] .settings .dropdown button[aria-selected="true"] {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+/* сейф */
+html[data-theme="adaptive"] .vault-open {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault-open:hover { background: var(--adapt-hover); }
+
+html[data-theme="adaptive"] .vault-back,
+html[data-theme="adaptive"] .vault-lock {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 4px 14px var(--adapt-shadow);
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .vault-back:hover,
+html[data-theme="adaptive"] .vault-lock:hover {
+  background: var(--adapt-surface);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault-form {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 16px 40px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .vault input {
+  border-color: var(--adapt-border);
+  background: var(--adapt-surface);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault input:focus {
+  border-color: var(--adapt-accent);
+  box-shadow: 0 0 0 3px var(--adapt-accent-soft);
+}
+
+html[data-theme="adaptive"] .vault-form button[type="submit"],
+html[data-theme="adaptive"] .vault-add-actions button[type="submit"] {
+  background: linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c));
+  color: var(--adapt-on-brand);
+}
+
+html[data-theme="adaptive"] .vault-tools input { background: var(--adapt-surface); }
+
+html[data-theme="adaptive"] .vault-tools button {
+  background: linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c));
+  color: var(--adapt-on-brand);
+}
+
+html[data-theme="adaptive"] .vault-import button {
+  background: var(--adapt-surface-solid);
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .vault-import button:hover {
+  background: var(--adapt-surface);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault-drop {
+  border-color: var(--adapt-accent-soft);
+  color: var(--ink-faint);
+}
+
+html[data-theme="adaptive"] .vault-remember {
+  background: var(--adapt-surface-2);
+  color: var(--ink-dim);
+}
+
+html[data-theme="adaptive"] .vault-remember button {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault-remember button[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--adapt-brand-a), var(--adapt-brand-c));
+  color: var(--adapt-on-brand);
+}
+
+html[data-theme="adaptive"] .vault-add {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 8px 22px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .vault-add-actions button { color: var(--ink-dim); }
+html[data-theme="adaptive"] .vault-add-actions button:hover { background: var(--adapt-hover); }
+
+html[data-theme="adaptive"] .vault-entry {
+  background:
+    linear-gradient(var(--adapt-surface-solid), var(--adapt-surface-solid)) padding-box,
+    linear-gradient(135deg, var(--adapt-accent-soft), transparent 60%, var(--adapt-accent-soft)) border-box;
+  box-shadow: 0 8px 22px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"] .vault-avatar {
+  /* тот же шар, что и логотип, только маленький */
+  background:
+    radial-gradient(circle at 32% 28%, var(--orb-c4), transparent 62%),
+    radial-gradient(circle at 70% 40%, var(--orb-c1), transparent 66%),
+    radial-gradient(circle at 42% 76%, var(--orb-c2), transparent 70%),
+    var(--orb-base);
+  box-shadow:
+    inset -2px -3px 6px var(--orb-inset-dark),
+    inset 2px 3px 6px var(--orb-inset-light);
+  color: #43283f;
+}
+
+html[data-theme="adaptive"] .vault-secret { color: var(--adapt-accent); }
+
+html[data-theme="adaptive"] .vault-actions button { color: var(--ink-dim); }
+html[data-theme="adaptive"] .vault-actions button:hover {
+  background: var(--adapt-accent-soft);
+  color: var(--ink-strong);
+}
+
+html[data-theme="adaptive"] .vault-notice {
+  background: var(--adapt-surface-solid);
+  box-shadow: 0 8px 22px var(--adapt-shadow);
+  color: var(--ink-strong);
+}
+
+/* ---------- слияние с сайтом ----------
+   Пока открыт сайт, оболочка окрашена ровно в цвет его фона.
+   Никаких пятен, узора и переливов: остаются только нейтральные карточки. */
+
+/* фон сайта: Rust ставит верх и низ градиента в один цвет страницы,
+   поэтому полотно остаётся прежним градиентом и плавно перетекает */
+
+/* Прозрачность фона и узора не анимируем: в скрытом вебвью переход
+   замирает и стартует заново при показе, из-за чего на стыке панелей
+   на секунду расходятся яркости. Плавно меняются только цвета палитры. */
+
+/* узор в режиме сайта не нужен: он пастельный и спорит с цветом страницы.
+   Анимацию проявления меню тоже отключаем: она перебивала затухание,
+   и стикеры на секунду появлялись, а потом исчезали */
+html[data-theme="adaptive"][data-adaptive-site] .pattern,
+html[data-theme="adaptive"][data-adaptive-site] .sidebar::after {
+  opacity: 0;
+  animation: none;
+  /* без перехода: иначе в скрытом вебвью он копится и стартует при показе */
+  transition: none;
+}
+
+/* аврора в меню при сайте держит свою прозрачность, без анимации проявления */
+html[data-theme="adaptive"][data-adaptive-site] .ari-bg {
+  animation: none;
+}
+
+/* при открытом сайте аврора остаётся только в меню:
+   у сайдбара она гаснет, он сливается со страницей */
+html[data-theme="adaptive"][data-adaptive-site]:not([data-adaptive-aurora]) .ari-bg {
+  opacity: 0;
+}
+
+/* в меню при открытом сайте аврора живёт, но тише: не спорит с цветом страницы.
+   На главной (сайта нет) аврора полная: там она единый фон всего окна.
+   У левого края меню свет гаснет: рядом сайдбар без авроры, шва быть не должно. */
+html[data-theme="adaptive"][data-adaptive-site][data-adaptive-aurora] .ari-bg {
+  opacity: .55;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 160px);
+          mask-image: linear-gradient(90deg, transparent 0, #000 160px);
+}
+
+html[data-theme="adaptive"][data-adaptive-site] .bookmark:focus-visible,
+html[data-theme="adaptive"][data-adaptive-site] .new-tab:focus-visible {
+  outline-color: var(--adapt-accent);
+}
+
+html[data-theme="adaptive"][data-adaptive-site] .bookmark-remove:hover {
+  background: var(--adapt-hover);
+  color: var(--ink-strong);
+}
+
+/* при открытом сайте вкладка, адрес и закладки сохраняют перелив:
+   он идёт по их собственной заливке и не спорит с цветом страницы */
+
+html[data-theme="adaptive"][data-adaptive-site] .column,
+html[data-theme="adaptive"][data-adaptive-site] .column:nth-child(2),
+html[data-theme="adaptive"][data-adaptive-site] .column:nth-child(3),
+html[data-theme="adaptive"][data-adaptive-site] .column:nth-child(4) {
+  border: 1px solid var(--adapt-border);
+  background: var(--adapt-surface);
+  box-shadow: 0 10px 30px var(--adapt-shadow);
+}
+
+html[data-theme="adaptive"][data-adaptive-site] .column::after {
+  display: none;
+}
+
+html[data-theme="adaptive"][data-adaptive-site] .vault-entry {
+  border: 1px solid var(--adapt-border);
+  background: var(--adapt-surface-solid);
+}
+
+/* без анимаций: смена палитры мгновенная */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="adaptive"] { transition-duration: 0s; }
+}

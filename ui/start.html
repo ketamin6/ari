@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Новая вкладка</title>
+<link rel="icon" type="image/svg+xml" href="icons/ari.svg">
+<style>
+  :root {
+    --ink: #4a3348;
+    /* главный экран начинается правее сайдбара на 290px: тот же рисунок фона */
+    --bg-shift: -290px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    position: relative;
+    color: var(--ink);
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    /* база одна на всё окно; вертикальный градиент не зависит от ширины,
+       поэтому сайдбар и экран совпадают на стыке */
+    background: linear-gradient(180deg, #ffe0ee 0%, #f7d4ec 36%, #e9ddf6 58%, #d5ecf2 80%, #ffe4d2 100%);
+  }
+
+  .pattern {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    /* продолжение узора сайдбара: -15px - 50px */
+    background: url("decor/cute.svg") -65px 0 / 240px 240px repeat;
+    opacity: .6;
+    /* дрейф узора в такт с общим фоном (фазу ставит background.js) */
+    animation: ari-pattern-drift 90s ease-in-out infinite;
+    /* у краёв окна узор гаснет: мотивы не обрываются. Сверху на главном
+       экране точек окна нет, поэтому верх не маскируем */
+    -webkit-mask-image:
+      linear-gradient(270deg, transparent 0, #000 36px),
+      linear-gradient(0deg, transparent 0, #000 36px);
+            mask-image:
+      linear-gradient(270deg, transparent 0, #000 36px),
+      linear-gradient(0deg, transparent 0, #000 36px);
+    -webkit-mask-composite: source-in;
+            mask-composite: intersect;
+  }
+
+  .start {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .start::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 410px;
+    height: 360px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, .28), rgba(255, 255, 255, .08) 38%, transparent 70%);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .start-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 29px;
+    transform: translateY(5px);
+  }
+
+  .orb-wrap {
+    position: relative;
+    display: grid;
+    width: 118px;
+    height: 118px;
+    place-items: center;
+  }
+
+  .orb-wrap::before {
+    content: "";
+    position: absolute;
+    inset: -26px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, .34), transparent 66%);
+    pointer-events: none;
+  }
+
+  .orb-big {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    filter: drop-shadow(0 17px 26px rgba(116, 74, 139, .2));
+    animation: orb-float 6.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes orb-float {
+    from { transform: translate3d(0, -4px, 0) rotate(-.4deg); }
+    to { transform: translate3d(0, 5px, 0) rotate(.4deg); }
+  }
+
+  /* появление при открытии вкладки: класс ari-enter ставит Rust на 0,9 с */
+  html.ari-enter .orb-wrap { animation: orb-in 1.15s cubic-bezier(.2, .9, .25, 1.05) backwards; }
+  html.ari-enter .resume { animation: resume-in 1.05s .2s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+  @keyframes orb-in {
+    from { opacity: 0; transform: scale(.8); }
+  }
+
+  @keyframes resume-in {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+
+  .resume {
+    height: 42px;
+    padding: 0 23px;
+    border: 1px solid rgba(255, 255, 255, .76);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .58);
+    color: #4a2f47;
+    font-size: 14px;
+    box-shadow: 0 5px 16px rgba(120, 80, 140, .09), inset 0 1px 0 rgba(255, 255, 255, .62);
+    cursor: pointer;
+    transition: background .15s ease, box-shadow .15s ease, transform .15s ease;
+  }
+
+  .resume:hover {
+    background: rgba(255, 255, 255, .78);
+    box-shadow: 0 7px 20px rgba(120, 80, 140, .12), inset 0 1px 0 #fff;
+    transform: translateY(-1px);
+  }
+
+  .resume:active { transform: translateY(0); }
+
+  button:focus-visible {
+    outline: 2px solid rgba(177, 91, 138, .55);
+    outline-offset: 2px;
+  }
+
+  /* ---- мастер первого запуска ----
+     Та же тёмная сливовая палитра, что у адаптивной темы: аврора,
+     стеклянная карточка с градиентной обводкой, розовый акцент. */
+  .setup {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 640px at 16% 8%, rgba(238, 129, 151, .24), transparent 62%),
+      radial-gradient(820px 620px at 86% 84%, rgba(143, 184, 232, .20), transparent 64%),
+      radial-gradient(700px 560px at 74% 6%, rgba(183, 148, 224, .20), transparent 62%),
+      linear-gradient(180deg, #1c1421 0%, #140e18 55%, #0f0a12 100%);
+    color: #f6eef4;
+  }
+
+  .setup[hidden] { display: none; }
+
+  /* аврора медленно дышит под карточкой */
+  .setup::before,
+  .setup::after {
+    content: "";
+    position: absolute;
+    inset: -25%;
+    pointer-events: none;
+    background:
+      radial-gradient(520px 420px at 30% 40%, rgba(238, 129, 151, .30), transparent 68%),
+      radial-gradient(480px 400px at 66% 62%, rgba(183, 148, 224, .26), transparent 70%);
+    animation: setup-aurora 22s ease-in-out infinite alternate;
+  }
+
+  .setup::after {
+    background:
+      radial-gradient(540px 440px at 62% 30%, rgba(143, 184, 232, .24), transparent 68%),
+      radial-gradient(420px 360px at 38% 76%, rgba(238, 129, 151, .18), transparent 70%);
+    animation-duration: 30s;
+    animation-direction: alternate-reverse;
+  }
+
+  @keyframes setup-aurora {
+    from { transform: translate3d(-4%, -3%, 0) scale(.94); opacity: .75; }
+    to   { transform: translate3d(5%, 4%, 0) scale(1.1); opacity: 1; }
+  }
+
+  .setup-card {
+    position: relative;
+    z-index: 1;
+    width: min(620px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 28px 30px 24px;
+    border: 1px solid transparent;
+    border-radius: 26px;
+    background:
+      linear-gradient(165deg, rgba(43, 29, 45, .94), rgba(28, 19, 31, .96)) padding-box,
+      linear-gradient(135deg, rgba(238, 129, 151, .6), rgba(183, 148, 224, .22) 46%, rgba(143, 184, 232, .55)) border-box;
+    box-shadow: 0 32px 90px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+    backdrop-filter: blur(18px);
+    animation: setup-in .55s cubic-bezier(.2, .8, .2, 1);
+    scrollbar-width: thin;
+  }
+
+  @keyframes setup-in {
+    from { opacity: 0; transform: translateY(16px) scale(.98); }
+  }
+
+  .setup-kicker {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: #ef96ab;
+  }
+
+  .setup h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+  }
+
+  .setup h1 b { color: #f0a3b6; font-weight: inherit; }
+
+  .setup-lead {
+    margin: 8px 0 0;
+    max-width: 46ch;
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgba(246, 238, 244, .62);
+  }
+
+  .setup-section { margin-top: 22px; }
+
+  .setup h2 {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: rgba(246, 238, 244, .5);
+  }
+
+  .setup-themes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .setup-theme {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 13px 8px 11px;
+    border: 1px solid rgba(246, 238, 244, .12);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .035);
+    color: rgba(246, 238, 244, .78);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+
+  .setup-theme:hover { background: rgba(255, 255, 255, .07); transform: translateY(-1px); }
+
+  .setup-theme[aria-pressed="true"] {
+    border-color: rgba(238, 129, 151, .65);
+    background: linear-gradient(180deg, rgba(238, 129, 151, .16), rgba(183, 148, 224, .10));
+    box-shadow: 0 8px 24px rgba(238, 129, 151, .16), inset 0 1px 0 rgba(255, 255, 255, .08);
+    color: #fff;
+  }
+
+  .setup-theme small {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    color: rgba(246, 238, 244, .42);
+  }
+
+  .setup-swatch {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    box-shadow: inset 0 -6px 12px rgba(0, 0, 0, .25), inset 0 4px 8px rgba(255, 255, 255, .2);
+  }
+
+  .setup-swatch.pastel { background: radial-gradient(circle at 34% 30%, #fff0f7 0 8%, #ff9ec4 32%, #b294f4 64%, #7fe0ff 92%); }
+  .setup-swatch.adaptive { background: radial-gradient(circle at 34% 30%, #fff0f6 0 8%, #ee8197 32%, #b794e0 62%, #8fb8e8 92%); }
+  .setup-swatch.eco { background: radial-gradient(circle at 34% 30%, #ffffff 0 10%, #e2e2e2 34%, #8a8a8a 66%, #3d3d3d 94%); }
+
+  .setup-engines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .setup-engine {
+    padding: 9px 15px;
+    border: 1px solid rgba(246, 238, 244, .12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .035);
+    color: rgba(246, 238, 244, .72);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+
+  .setup-engine:hover { background: rgba(255, 255, 255, .07); }
+
+  .setup-engine[aria-pressed="true"] {
+    border-color: rgba(143, 184, 232, .6);
+    background: rgba(143, 184, 232, .14);
+    box-shadow: 0 0 0 1px rgba(143, 184, 232, .18);
+    color: #fff;
+  }
+
+  .setup-browser {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 22px;
+    padding: 14px 16px;
+    border: 1px solid rgba(246, 238, 244, .1);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .03);
+  }
+
+  .setup-browser h2 {
+    margin: 0 0 3px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #f6eef4;
+  }
+
+  .setup-browser p {
+    margin: 0;
+    font-size: 11.5px;
+    color: rgba(246, 238, 244, .48);
+  }
+
+  .setup-default {
+    flex: none;
+    padding: 8px 14px;
+    border: 1px solid rgba(238, 129, 151, .5);
+    border-radius: 999px;
+    background: rgba(238, 129, 151, .12);
+    color: #ffd7e0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease;
+  }
+
+  .setup-default:hover { background: rgba(238, 129, 151, .2); border-color: rgba(238, 129, 151, .7); }
+
+  .setup-done {
+    width: 100%;
+    margin-top: 18px;
+    padding: 13px 18px;
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ee8197, #c48ad6 55%, #8fb8e8);
+    box-shadow: 0 12px 30px rgba(238, 129, 151, .28);
+    color: #231521;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter .18s ease, transform .18s ease;
+  }
+
+  .setup-done:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .setup-done:active { transform: none; }
+
+  .setup-note {
+    margin: 12px 0 0;
+    text-align: center;
+    font-size: 11px;
+    color: rgba(246, 238, 244, .38);
+  }
+
+  .setup button:focus-visible { outline: 2px solid #f0a3b6; outline-offset: 2px; }
+
+  @media (max-width: 560px) {
+    .setup-themes { grid-template-columns: 1fr; }
+    .setup-browser { flex-direction: column; align-items: flex-start; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .setup-card, .setup::before, .setup::after { animation: none; }
+  }
+</style>
+<link rel="stylesheet" href="background.css">
+<link rel="stylesheet" href="orb.css">
+<link rel="stylesheet" href="adaptive.css">
+<link rel="stylesheet" href="eco.css">
+</head>
+<body>
+  <div class="ari-bg" aria-hidden="true">
+    <div class="layer warm sync"></div>
+    <div class="layer cool sync"></div>
+    <div class="layer sheen sync"></div>
+    <div class="layer glow sync"></div>
+  </div>
+  <div class="pattern"></div>
+
+  <div class="setup" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="setup-card">
+      <p class="setup-kicker">первый запуск</p>
+      <h1 id="setup-title">Настроим <b>ari</b></h1>
+      <p class="setup-lead">Тема, поиск и браузер по умолчанию — три шага, и можно листать. Поменять всё это потом можно в меню.</p>
+
+      <section class="setup-section">
+        <h2>тема</h2>
+        <div class="setup-themes" role="group" aria-label="Тема">
+          <button class="setup-theme" type="button" data-setup-theme="pastel" aria-pressed="false">
+            <span class="setup-swatch pastel" aria-hidden="true"></span>ария<small>пастель</small>
+          </button>
+          <button class="setup-theme" type="button" data-setup-theme="adaptive" aria-pressed="false">
+            <span class="setup-swatch adaptive" aria-hidden="true"></span>адаптивная<small>под цвет сайта</small>
+          </button>
+          <button class="setup-theme" type="button" data-setup-theme="eco" aria-pressed="false">
+            <span class="setup-swatch eco" aria-hidden="true"></span>эко<small>чёрная, без анимаций</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="setup-section">
+        <h2>поиск</h2>
+        <div class="setup-engines" role="group" aria-label="Поиск">
+          <button class="setup-engine" type="button" data-setup-engine="duckduckgo" aria-pressed="true">DuckDuckGo</button>
+          <button class="setup-engine" type="button" data-setup-engine="google" aria-pressed="false">Google</button>
+          <button class="setup-engine" type="button" data-setup-engine="yandex" aria-pressed="false">Яндекс</button>
+          <button class="setup-engine" type="button" data-setup-engine="brave" aria-pressed="false">Brave</button>
+        </div>
+      </section>
+
+      <div class="setup-browser">
+        <div>
+          <h2>браузер по умолчанию</h2>
+          <p>Ссылки из Windows будут открываться в ari.</p>
+        </div>
+        <button class="setup-default" id="setup-default" type="button">выбрать</button>
+      </div>
+
+      <button class="setup-done" id="setup-done" type="button">готово</button>
+      <p class="setup-note">Закладки, история и пароли хранятся только на этом компьютере.</p>
+    </div>
+  </div>
+
+  <main class="start">
+    <div class="start-inner">
+      <div class="orb-wrap">
+        <span class="ari-orb orb-big" aria-hidden="true"></span>
+      </div>
+      <button class="resume" id="resume" type="button">Продолжить работу</button>
+    </div>
+  </main>
+
+  <script src="background.js"></script>
+  <script>
+    document.getElementById('resume').addEventListener('click', () => {
+      // Rust решает, что вернуть: вкладки прошлой сессии или фокус в адресную строку
+      if (window.ipc) window.ipc.postMessage('resume-session');
+    });
+
+    // Мастер первого запуска: Rust показывает его один раз, когда состояния ещё нет.
+    (() => {
+      const setup = document.getElementById('setup');
+      if (!setup) return;
+      const post = message => { if (window.ipc) window.ipc.postMessage(message); };
+      const choose = (selector, key, value) => {
+        for (const option of setup.querySelectorAll(selector)) {
+          option.setAttribute('aria-pressed', String(option.dataset[key] === value));
+        }
+      };
+      window.ariShowSetup = () => {
+        choose('[data-setup-theme]', 'setupTheme', document.documentElement.dataset.theme || 'adaptive');
+        setup.hidden = false;
+        document.getElementById('setup-done').focus({ preventScroll: true });
+      };
+      window.ariFinishSetup = () => { setup.hidden = true; };
+      setup.addEventListener('click', event => {
+        const theme = event.target.closest('[data-setup-theme]');
+        if (theme) {
+          post('setup-theme ' + theme.dataset.setupTheme);
+          choose('[data-setup-theme]', 'setupTheme', theme.dataset.setupTheme);
+          return;
+        }
+        const engine = event.target.closest('[data-setup-engine]');
+        if (engine) {
+          post('setup-engine ' + engine.dataset.setupEngine);
+          choose('[data-setup-engine]', 'setupEngine', engine.dataset.setupEngine);
+          return;
+        }
+        const fallback = event.target.closest('#setup-default');
+        if (fallback) {
+          post('set-default-browser');
+          fallback.textContent = 'открыл настройки';
+          return;
+        }
+        if (event.target.closest('#setup-done')) post('setup-done');
+      });
+    })();
+  </script>
+</body>
+</html>

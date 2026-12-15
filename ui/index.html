@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ari</title>
+<link rel="icon" type="image/svg+xml" href="icons/ari.svg">
+<style>
+  :root {
+    --ink: #5a4058;
+    --ink-strong: #3f2a43;
+    --ink-dim: #7d607a;
+    --ink-faint: #9b7f98;
+    --heart: #b0497c;
+    --pink: #d1669a;
+    --cyan: #5cb8d8;
+    --line: rgba(90, 50, 90, .16);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    /* база одна на всё окно; вертикальный градиент не зависит от ширины,
+       поэтому сайдбар и экран совпадают на стыке */
+    background: linear-gradient(180deg, #ffe0ee 0%, #f7d4ec 36%, #e9ddf6 58%, #d5ecf2 80%, #ffe4d2 100%);
+    color: var(--ink);
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  }
+
+  button, input { font: inherit; }
+  button { color: inherit; }
+
+  .sidebar {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    padding: 14px 14px 18px 16px;
+    overflow: hidden;
+    /* фон рисует общий слой .ari-bg: он продолжается на главном экране */
+    background: transparent;
+  }
+
+  /* узор поверх общего фона; у краёв окна он плавно гаснет, чтобы мотивы
+     не обрывались на полуслове */
+  .sidebar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    /* сдвиг узора согласован с главным экраном и меню: у стыка 290px нет мотива, который обрезался бы */
+    background: url("decor/cute.svg") -15px 0 / 240px 240px repeat;
+    opacity: .6;
+    /* дрейф узора в такт с общим фоном (фазу ставит background.js) */
+    animation: ari-pattern-drift 90s ease-in-out infinite;
+    /* сверху узор гаснет: за точками окна не должно быть сердечек; слева и
+       снизу — край окна, там мотивы тоже не должны обрываться */
+    -webkit-mask-image:
+      linear-gradient(180deg, transparent 0, transparent 58px, #000 88px),
+      linear-gradient(90deg, transparent 0, #000 36px),
+      linear-gradient(0deg, transparent 0, #000 36px);
+            mask-image:
+      linear-gradient(180deg, transparent 0, transparent 58px, #000 88px),
+      linear-gradient(90deg, transparent 0, #000 36px),
+      linear-gradient(0deg, transparent 0, #000 36px);
+    -webkit-mask-composite: source-in;
+            mask-composite: intersect;
+  }
+
+  .sidebar > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .window-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    margin-bottom: 8px;
+    user-select: none;
+  }
+
+  .traffic {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-left: 2px;
+  }
+
+  /* три точки окна: матовые кружки без глянца, со значком при наведении */
+  .dot {
+    position: relative;
+    display: grid;
+    width: 13px;
+    height: 13px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow:
+      inset 0 0 0 .5px rgba(90, 30, 60, .14),
+      0 1px 2px rgba(90, 50, 100, .16);
+    transition: filter .15s ease, transform .15s ease;
+  }
+
+  .dot::before {
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 1;
+    color: rgba(70, 20, 35, .55);
+    opacity: 0;
+    transition: opacity .12s ease;
+  }
+
+  .dot:hover { filter: brightness(1.04); transform: scale(1.12); }
+  .dot:hover::before { opacity: 1; }
+
+  /* плоские матовые заливки: без блика и «пластика» */
+  .dot.close { background: linear-gradient(180deg, #f47c74, #ea655d); }
+  .dot.close::before { content: "×"; }
+  .dot.minimize { background: linear-gradient(180deg, #f4c948, #e9b631); }
+  .dot.minimize::before { content: "−"; }
+  .dot.maximize { background: linear-gradient(180deg, #58c96b, #41b455); }
+  .dot.maximize::before { content: "+"; }
+
+  .menu-button {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+
+  .menu-button:hover,
+  .menu-button[aria-expanded="true"] {
+    background: transparent;
+  }
+
+  .menu-lines {
+    display: grid;
+    gap: 4px;
+  }
+
+  .menu-lines i {
+    display: block;
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: #8b5b13;
+  }
+
+  /* точка на «трёх полосках»: появляется, когда комета скачивания долетает */
+  .menu-button { position: relative; }
+
+  .menu-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--heart);
+    box-shadow: 0 0 7px var(--heart), 0 0 2px #fff;
+    pointer-events: none;
+  }
+
+  .menu-dot[hidden] { display: none; }
+
+  .menu-dot.pulse { animation: menu-dot 1.6s .5s cubic-bezier(.2, .8, .2, 1) both; }
+
+  @keyframes menu-dot {
+    0% { opacity: 0; transform: scale(.2); }
+    18% { opacity: 1; transform: scale(1.25); }
+    30% { transform: scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: scale(.9); }
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px 13px 2px;
+    user-select: none;
+  }
+
+  .brand {
+    color: var(--ink-strong);
+    font-family: "Segoe UI", sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 2px;
+  }
+
+  .nav {
+    display: flex;
+    gap: 2px;
+  }
+
+  .nav button {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #6b5068;
+    cursor: pointer;
+    transition: background .15s ease, transform .1s ease;
+  }
+
+  .nav button:hover { background: rgba(255, 255, 255, .68); }
+  .nav button:active { transform: translateY(1px); }
+  .nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  .address {
+    position: relative;
+    display: flex;
+    height: 40px;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 16px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .55);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .62), 0 3px 12px rgba(120, 80, 130, .06);
+  }
+
+  /* перелив строго под ссылкой внутри рамки: виден только пока грузится страница.
+     у каждой темы свои цвета через --load-*, блик белый — он и «переливается» */
+  :root {
+    --load-a: #ff9ec4;
+    --load-b: #b294f4;
+    --load-c: #7fe0ff;
+    --load-d: #ffb27a;
+  }
+
+  .address::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 3px;
+    height: 3px;
+    border-radius: 3px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(90deg, var(--load-a), var(--load-b), #fff, var(--load-c), var(--load-d), var(--load-a));
+    background-size: 400% 100%;
+    box-shadow: 0 0 10px var(--load-a), 0 0 2px rgba(255, 255, 255, .9);
+  }
+
+  .address.loading::after {
+    opacity: 1;
+    animation: address-flow 1.4s linear infinite;
+  }
+
+  @keyframes address-flow {
+    from { background-position: 0 0; }
+    to { background-position: -400% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .address.loading::after { animation: none; }
+  }
+
+  .orb-mark {
+    flex: 0 0 auto;
+    width: 19px;
+    height: 19px;
+    filter: drop-shadow(0 1px 2px rgba(116, 74, 139, .18));
+  }
+
+  .address input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink-strong);
+    font-size: 13px;
+  }
+
+  .address input::placeholder { color: var(--ink-faint); }
+
+  /* значок безопасности: замок у https, треугольник у http */
+  .security {
+    display: grid;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    place-items: center;
+    color: var(--ink-faint);
+  }
+
+  .security:empty { display: none; }
+  .security.insecure { color: #c04b6a; }
+  .security svg { display: block; }
+
+  /* масштаб страницы: виден, только если он не 100% */
+  .zoom-badge {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border: 0;
+    border-radius: 7px;
+    background: rgba(177, 73, 124, .13);
+    color: var(--ink-dim);
+    font-size: 10.5px;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+
+  .zoom-badge:hover { background: rgba(177, 73, 124, .24); color: var(--ink-strong); }
+  .zoom-badge[hidden] { display: none; }
+
+  /* закладки: каждый сегмент — маленькая карточка в стиле активной вкладки */
+  .bookmarks {
+    position: relative;
+    display: flex;
+    height: 42px;
+    margin-bottom: 14px;
+    gap: 8px;
+  }
+
+  .bookmark {
+    position: relative;
+    display: grid;
+    flex: 1;
+    padding: 0;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    background:
+      linear-gradient(120deg, #fde7f1 0%, #f4e7fb 34%, #e7f3fa 67%, #fde7f1 100%) padding-box,
+      linear-gradient(135deg, #f6c8de, #cfe7f2) border-box;
+    background-size: 320% 100%, 100% 100%;
+    box-shadow: 0 5px 16px rgba(120, 80, 130, .1);
+    color: var(--ink-dim);
+    cursor: pointer;
+    animation: tab-flow 7s ease-in-out infinite;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+
+  /* у каждого сегмента свой оттенок и своя фаза перелива */
+  .bookmark:nth-child(2) {
+    background:
+      linear-gradient(120deg, #f2e9fd 0%, #e8f3fb 40%, #f9e8f4 72%, #f2e9fd 100%) padding-box,
+      linear-gradient(135deg, #dcc8f5, #c6e6f0) border-box;
+    background-size: 320% 100%, 100% 100%;
+    animation-delay: -2.3s;
+  }
+
+  .bookmark:nth-child(3) {
+    background:
+      linear-gradient(120deg, #fdeee6 0%, #fbe4f0 38%, #efe8fb 70%, #fdeee6 100%) padding-box,
+      linear-gradient(135deg, #f6d2bf, #e7c9ec) border-box;
+    background-size: 320% 100%, 100% 100%;
+    animation-delay: -4.6s;
+  }
+
+  .bookmark:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(120, 80, 130, .14); }
+  .bookmark:focus-visible { outline: 2px solid rgba(177, 91, 138, .55); outline-offset: 2px; }
+  .bookmark.filled { cursor: pointer; }
+
+  .bookmark img {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    object-fit: contain;
+  }
+
+  .bookmark-fallback {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ink-dim);
+  }
+
+  .bookmark-remove {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    display: grid;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(177, 73, 124, .14);
+    color: #8a4a6a;
+    font-size: 10px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s ease, background .15s ease;
+  }
+
+  .bookmark.filled:hover .bookmark-remove,
+  .bookmark.filled:focus-within .bookmark-remove { opacity: 1; }
+  .bookmark-remove:hover { background: rgba(177, 73, 124, .3); }
+
+  .bookmark .plus {
+    color: #b05580;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1;
+    transition: transform .18s ease;
+  }
+
+  .bookmark:hover .plus { transform: scale(1.2); }
+
+  .tabs {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    position: relative;
+    display: flex;
+    height: 40px;
+    flex: 0 0 40px;
+    align-items: center;
+    padding: 0 8px 0 12px;
+    border: 1px solid #f0e2f3;
+    border-radius: 13px;
+    background: #f7edf9;
+    color: var(--ink-dim);
+    font-size: 12.5px;
+    cursor: pointer;
+    user-select: none;
+    transition: background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+
+  /* точка-маркер есть у всех вкладок, чтобы текст не прыгал при переключении */
+  .tab::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .tab:hover { background: #f3e6f7; color: var(--ink); }
+
+  .tab.active {
+    border-color: transparent;
+    /* пастельная градиентная обводка и мягкая заливка внутри */
+    background:
+      linear-gradient(120deg, #fde7f1 0%, #f4e7fb 34%, #e7f3fa 67%, #fde7f1 100%) padding-box,
+      linear-gradient(135deg, #f6c8de, #cfe7f2) border-box;
+    background-size: 320% 100%, 100% 100%;
+    color: var(--ink-strong);
+    box-shadow: 0 5px 16px rgba(120, 80, 130, .1);
+    /* перелив: градиент медленно течёт по активной вкладке */
+    animation: tab-flow 7s ease-in-out infinite;
+  }
+
+  @keyframes tab-flow {
+    0%, 100% { background-position: 0% 0, 0 0; }
+    50%      { background-position: 100% 0, 0 0; }
+  }
+
+  /* иконка сайта заменяет точку-маркер */
+  .tab::before { display: none; }
+
+  .tab-icon {
+    display: grid;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    overflow: hidden;
+    place-items: center;
+    border-radius: 4px;
+  }
+
+  .tab-icon img { width: 14px; height: 14px; object-fit: contain; }
+
+  .tab-icon.fallback {
+    background: rgba(177, 73, 124, .18);
+    color: var(--heart);
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .tab-audio {
+    display: grid;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-dim);
+    cursor: pointer;
+    opacity: .85;
+  }
+
+  .tab-audio:hover { background: rgba(177, 73, 124, .16); color: var(--ink-strong); }
+  .tab-audio.muted { opacity: .45; }
+
+  .tab.active::before {
+    background: linear-gradient(135deg, #d1669a, #5cb8d8);
+  }
+
+  .tab-title {
+    min-width: 0;
+    flex: 1;
+    margin-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-close {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-faint);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: .45;
+    transition: opacity .15s ease, background .15s ease, color .15s ease;
+  }
+
+  .tab:hover .tab-close,
+  .tab.active .tab-close,
+  .tab:focus-within .tab-close { opacity: .8; }
+
+  .tab-close:hover { opacity: 1; background: #ffe1ee; color: #8a4a6a; }
+
+  .new-tab {
+    display: flex;
+    height: 34px;
+    flex: 0 0 34px;
+    align-items: center;
+    gap: 9px;
+    margin-top: 8px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: #8a6a86;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+
+  .new-tab:hover { background: #f7ecf9; color: var(--ink-strong); }
+
+  .new-tab .plus {
+    position: relative;
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f6d5e6, #bedfe9);
+    font-size: 0;
+    transition: transform .18s ease;
+  }
+
+  /* плюс из двух полосок: стоит ровно по центру, в отличие от глифа «+» */
+  .new-tab .plus::before,
+  .new-tab .plus::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 2px;
+    background: #7a4a68;
+    transform: translate(-50%, -50%);
+  }
+
+  .new-tab .plus::before { width: 9px; height: 1.6px; }
+  .new-tab .plus::after { width: 1.6px; height: 9px; }
+
+  .new-tab:hover .plus { transform: scale(1.1); }
+
+  button:focus-visible {
+    outline: 2px solid rgba(177, 91, 138, .55);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tab.active, .bookmark { animation: none; }
+  }
+</style>
+<link rel="stylesheet" href="background.css">
+<link rel="stylesheet" href="orb.css">
+<link rel="stylesheet" href="adaptive.css">
+<link rel="stylesheet" href="eco.css">
+</head>
+<body>
+  <div class="ari-bg" aria-hidden="true">
+    <div class="layer warm sync"></div>
+    <div class="layer cool sync"></div>
+    <div class="layer sheen sync"></div>
+    <div class="layer glow sync"></div>
+  </div>
+
+  <aside class="sidebar">
+    <header class="window-head">
+      <div class="traffic">
+        <button class="dot close" type="button" data-action="close" aria-label="Закрыть"></button>
+        <button class="dot minimize" type="button" data-action="minimize" aria-label="Свернуть"></button>
+        <button class="dot maximize" type="button" data-action="maximize" aria-label="Развернуть"></button>
+      </div>
+      <button class="menu-button" id="menu-toggle" type="button" aria-label="Меню" aria-expanded="false" title="Меню">
+        <span class="menu-lines"><i></i><i></i><i></i></span>
+        <span class="menu-dot" id="menu-dot" hidden></span>
+      </button>
+    </header>
+
+    <div class="brand-row">
+      <div class="brand">ari</div>
+      <nav class="nav" aria-label="Навигация">
+        <button id="back" type="button" aria-label="Назад" title="Назад">
+          <svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
+        <button id="forward" type="button" aria-label="Вперёд" title="Вперёд">
+          <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button id="reload" type="button" aria-label="Обновить" title="Обновить">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/></svg>
+        </button>
+      </nav>
+    </div>
+
+    <form class="address" id="address" autocomplete="off">
+      <span class="ari-orb orb-mark" aria-hidden="true"></span>
+      <span class="security" id="security" aria-hidden="true"></span>
+      <input id="address-input" type="text" placeholder="Поиск или адрес сайта" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Поиск или адрес сайта">
+      <button class="zoom-badge" id="zoom-badge" type="button" title="Сбросить масштаб" hidden></button>
+    </form>
+
+    <div class="bookmarks" id="bookmarks" aria-label="Закладки"></div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <button class="new-tab" id="new-tab" type="button"><span class="plus">+</span> Новая вкладка</button>
+  </aside>
+
+  <script src="background.js"></script>
+  <script>
+    const send = action => window.ipc && window.ipc.postMessage(action);
+    const tabsEl = document.getElementById('tabs');
+
+    const menuToggle = document.getElementById('menu-toggle');
+    menuToggle.addEventListener('click', () => send('toggle-menu'));
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') send('close-menu');
+    });
+
+    // Плавная смена списков: соседи переезжают (FLIP), новые проявляются,
+    // ушедшие растворяются на своём месте. Это только отображение:
+    // сами данные и решения по-прежнему приходят из Rust.
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const SWAP = 700;
+    const SWAP_EASE = 'cubic-bezier(.2, .8, .2, 1)';
+    const animateSwap = (container, build) => {
+      const oldBox = container.getBoundingClientRect();
+      const old = [...container.children].map(el => ({
+        el, key: el.dataset.flip || '', rect: el.getBoundingClientRect()
+      }));
+      const fresh = build();
+      container.replaceChildren(...fresh);
+      if (motion.matches) return;
+      const newBox = container.getBoundingClientRect();
+      if (Math.abs(newBox.height - oldBox.height) > 1) {
+        container.animate(
+          [{ height: `${oldBox.height}px` }, { height: `${newBox.height}px` }],
+          { duration: SWAP, easing: SWAP_EASE }
+        );
+      }
+      const pool = old.map(item => ({ ...item, used: false }));
+      for (const el of fresh) {
+        const rect = el.getBoundingClientRect();
+        const match = pool.find(item => !item.used && item.key && item.key === el.dataset.flip);
+        if (match) {
+          match.used = true;
+          const dx = match.rect.left - rect.left;
+          const dy = match.rect.top - rect.top;
+          if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+            el.animate(
+              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+              { duration: SWAP, easing: SWAP_EASE }
+            );
+          }
+        } else {
+          el.animate(
+            [{ opacity: 0, transform: 'translateY(16px) scale(.95)' }, { opacity: 1, transform: 'none' }],
+            { duration: SWAP, easing: SWAP_EASE }
+          );
+        }
+      }
+      for (const item of pool.filter(entry => !entry.used)) {
+        const ghost = item.el.cloneNode(true);
+        ghost.style.cssText =
+          `position:absolute;box-sizing:border-box;margin:0;pointer-events:none;` +
+          `left:${item.rect.left - oldBox.left + container.scrollLeft}px;` +
+          `top:${item.rect.top - oldBox.top + container.scrollTop}px;` +
+          `width:${item.rect.width}px;height:${item.rect.height}px;`;
+        container.append(ghost);
+        const fade = ghost.animate(
+          [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }],
+          { duration: SWAP, easing: 'ease-out' }
+        );
+        fade.onfinish = () => ghost.remove();
+      }
+    };
+
+    // значки рисуются здесь, но решает о состоянии Rust:
+    // он присылает уровень безопасности, масштаб, звук каждой вкладки
+    const securityEl = document.getElementById('security');
+    const zoomBadge = document.getElementById('zoom-badge');
+    zoomBadge.addEventListener('click', () => send('shortcut zoom-reset'));
+
+    const LOCK_SVG = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3.2" y="7" width="9.6" height="6.8" rx="1.8" fill="currentColor"/><path d="M5.6 7V5.1a2.4 2.4 0 0 1 4.8 0V7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+    const WARN_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 2.2 14.2 13.4H1.8Z" fill="currentColor"/><path d="M8 6v3.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".85" fill="#fff"/></svg>';
+    const SPEAKER_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.4 6h2.1L7.6 3.4v9.2L4.5 10H2.4Z" fill="currentColor"/><path d="M9.7 5.9a2.9 2.9 0 0 1 0 4.2M11.4 4.2a5.2 5.2 0 0 1 0 7.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+    const MUTED_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.4 6h2.1L7.6 3.4v9.2L4.5 10H2.4Z" fill="currentColor"/><path d="m9.8 6 3.4 3.4M13.2 6l-3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+
+    const setSecurity = level => {
+      securityEl.className = 'security' + (level === 'insecure' ? ' insecure' : '');
+      securityEl.innerHTML = level === 'secure' ? LOCK_SVG : level === 'insecure' ? WARN_SVG : '';
+      securityEl.title = level === 'secure' ? 'Защищено (HTTPS)'
+        : level === 'insecure' ? 'Не защищено: соединение без шифрования' : '';
+    };
+
+    const setZoom = percent => {
+      zoomBadge.hidden = percent === 100;
+      zoomBadge.textContent = percent + '%';
+    };
+
+    // иконка сайта: сначала его собственный favicon, потом сервис иконок, потом буква.
+    // У своих страниц значка нет: вкладка показывает только название.
+    const iconFor = item => {
+      const icon = document.createElement('span');
+      icon.className = 'tab-icon';
+      let host = '';
+      let origin = '';
+      let internal = false;
+      try {
+        const parsed = new URL(item.url);
+        host = parsed.hostname;
+        origin = parsed.origin;
+        internal = parsed.protocol === 'ari:' || host === 'ari.localhost';
+      } catch {}
+      if (internal) return null;
+      const img = document.createElement('img');
+      img.alt = '';
+      if (!host || origin === 'null') {
+        icon.textContent = '◌';
+        icon.classList.add('fallback');
+        return icon;
+      }
+      img.src = `${origin}/favicon.ico`;
+      img.addEventListener('error', () => {
+        if (!img.dataset.fallback) {
+          img.dataset.fallback = '1';
+          img.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
+        } else {
+          img.remove();
+          icon.textContent = (host[0] || '?').toUpperCase();
+          icon.classList.add('fallback');
+        }
+      });
+      icon.append(img);
+      return icon;
+    };
+
+    window.ari = {
+      renderTabs(tabs, active, security, zoom) {
+        setSecurity(security);
+        setZoom(zoom);
+        animateSwap(tabsEl, () => tabs.map((item, index) => {
+          const tab = document.createElement('div');
+          tab.className = 'tab' + (index === active ? ' active' : '');
+          // перелив продолжается с текущей фазы, а не начинается заново
+          if (index === active) tab.style.animationDelay = `-${Date.now() % 7000}ms`;
+          tab.setAttribute('role', 'button');
+          tab.tabIndex = 0;
+          tab.dataset.flip = item.url || item.title || String(index);
+
+          const label = document.createElement('span');
+          label.className = 'tab-title';
+          label.textContent = item.title;
+
+          const audio = document.createElement('button');
+          audio.type = 'button';
+          if (item.playing || item.muted) {
+            audio.className = 'tab-audio' + (item.muted ? ' muted' : '');
+            audio.title = item.muted ? 'Включить звук вкладки' : 'Выключить звук вкладки';
+            audio.setAttribute('aria-label', audio.title);
+            audio.innerHTML = item.muted ? MUTED_SVG : SPEAKER_SVG;
+            audio.addEventListener('click', event => {
+              event.stopPropagation();
+              send(`mute-tab ${index}`);
+            });
+          } else {
+            audio.hidden = true;
+          }
+
+          const close = document.createElement('button');
+          close.className = 'tab-close';
+          close.type = 'button';
+          close.textContent = '×';
+          close.setAttribute('aria-label', 'Закрыть вкладку');
+          close.addEventListener('click', event => {
+            event.stopPropagation();
+            // двойной клик не должен закрыть ещё и соседнюю вкладку
+            if (close.dataset.busy) return;
+            close.dataset.busy = '1';
+            setTimeout(() => delete close.dataset.busy, 500);
+            send(`close-tab ${index}`);
+          });
+
+          const icon = iconFor(item);
+          if (icon) tab.append(icon);
+          tab.append(label, audio, close);
+          tab.addEventListener('click', () => send(`switch-tab ${index}`));
+          tab.addEventListener('keydown', event => {
+            // клавиши кнопок внутри вкладки (×, звук) принадлежат им
+            if (event.target !== tab) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              send(`switch-tab ${index}`);
+            }
+          });
+          return tab;
+        }));
+      },
+
+      setAddress(url) {
+        const input = document.getElementById('address-input');
+        if (document.activeElement !== input) input.value = url;
+      },
+
+      setLoading(loading) {
+        document.getElementById('address').classList.toggle('loading', loading);
+      },
+
+      renderBookmarks(items) {
+        const row = document.getElementById('bookmarks');
+        animateSwap(row, () => {
+          const slots = items.slice(0, 3);
+          while (slots.length < 3) slots.push(null);
+
+          return slots.map((bookmark, index) => {
+          if (!bookmark) {
+            const add = document.createElement('button');
+            add.className = 'bookmark';
+            add.type = 'button';
+            add.title = 'Добавить текущую страницу';
+            add.setAttribute('aria-label', 'Добавить текущую страницу');
+            add.dataset.flip = 'add';
+            const plus = document.createElement('span');
+            plus.className = 'plus';
+            plus.textContent = '+';
+            add.append(plus);
+            add.addEventListener('click', () => send('add-bookmark'));
+            return add;
+          }
+
+          const tile = document.createElement('div');
+          tile.className = 'bookmark filled';
+          tile.dataset.flip = bookmark.url;
+          tile.setAttribute('role', 'button');
+          tile.tabIndex = 0;
+          tile.title = `${bookmark.title} — ${bookmark.url}`;
+
+          const fallback = document.createElement('span');
+          fallback.className = 'bookmark-fallback';
+          fallback.textContent = (bookmark.title.trim()[0] || '?').toUpperCase();
+
+          let host = '';
+          try { host = new URL(bookmark.url).hostname; } catch {}
+          if (host) {
+            const icon = document.createElement('img');
+            icon.alt = '';
+            icon.src = `https://icons.duckduckgo.com/ip3/${host}.ico`;
+            icon.addEventListener('error', () => icon.replaceWith(fallback));
+            tile.append(icon);
+          } else {
+            tile.append(fallback);
+          }
+
+          const remove = document.createElement('button');
+          remove.className = 'bookmark-remove';
+          remove.type = 'button';
+          remove.textContent = '×';
+          remove.title = 'Удалить закладку';
+          remove.setAttribute('aria-label', 'Удалить закладку');
+          remove.addEventListener('click', event => {
+            event.stopPropagation();
+            if (remove.dataset.busy) return;
+            remove.dataset.busy = '1';
+            setTimeout(() => delete remove.dataset.busy, 500);
+            send(`remove-bookmark ${index}`);
+          });
+          tile.append(remove);
+
+          const open = () => send(`open-bookmark ${index}`);
+          tile.addEventListener('click', open);
+          tile.addEventListener('keydown', event => {
+            if (event.target !== tile) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              open();
+            }
+          });
+          return tile;
+          });
+        });
+      },
+
+      setMenuOpen(open) {
+        menuToggle.setAttribute('aria-expanded', String(open));
+      },
+
+      pulseMenu() {
+        const dot = document.getElementById('menu-dot');
+        if (!dot) return;
+        dot.hidden = false;
+        dot.classList.remove('pulse');
+        void dot.offsetWidth;
+        dot.classList.add('pulse');
+        clearTimeout(window.__menuDotTimer);
+        window.__menuDotTimer = setTimeout(() => {
+          dot.hidden = true;
+          dot.classList.remove('pulse');
+        }, 2400);
+      }
+    };
+
+    window.ari.renderBookmarks([]);
+
+    document.getElementById('address').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('address-input');
+      const value = input.value.trim();
+      if (value) send(`navigate ${value}`);
+      input.blur();
+    });
+
+    document.getElementById('back').addEventListener('click', () => send('back'));
+    document.getElementById('forward').addEventListener('click', () => send('forward'));
+    document.getElementById('reload').addEventListener('click', () => send('reload'));
+    document.getElementById('new-tab').addEventListener('click', () => send('new-tab'));
+    document.querySelectorAll('[data-action]').forEach(el => el.addEventListener('click', () => send(el.dataset.action)));
+
+    // тянем окно за пустые места сайдбара; вкладки и кнопки остаются кликабельными
+    document.querySelector('.sidebar').addEventListener('mousedown', event => {
+      if (event.button !== 0 || event.target.closest('button, input, form, .tab, .bookmark, .nav')) return;
+      send('drag');
+    });
+
+    send('ready');
+  </script>
+</body>
+</html>

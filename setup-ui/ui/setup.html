@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>ari</title>
+<style>
+  :root {
+    --ink: #f6eefb;
+    --muted: #b9a8c9;
+    --pink: #ff8fc4;
+    --violet: #a99cff;
+    --blue: #8fd7ff;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(120% 90% at 15% 0%, #2a1633 0%, #150e1c 60%);
+    color: var(--ink);
+    display: flex;
+    user-select: none;
+  }
+  .card {
+    width: 100%;
+    padding: 32px 36px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .orb {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #ffd9ec 0%, #ff9ecd 28%, #b3a4ff 62%, #7fd0ff 100%);
+    box-shadow: 0 10px 30px rgba(255, 150, 200, .28), inset 0 -6px 14px rgba(0, 0, 0, .18);
+    margin-bottom: 6px;
+  }
+  h1 { font-size: 24px; font-weight: 700; }
+  p { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .10);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-top: 6px;
+  }
+  #path {
+    flex: 1;
+    font: 12.5px Consolas, monospace;
+    color: #e8dcf3;
+    word-break: break-all;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  #pick { font-size: 12.5px; color: var(--blue); white-space: nowrap; }
+  #status { min-height: 30px; font-size: 12.5px; color: var(--muted); margin-top: auto; }
+  #go {
+    padding: 14px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 650;
+    background: linear-gradient(90deg, var(--pink), var(--violet) 55%, var(--blue));
+    color: #1b1024;
+    box-shadow: 0 12px 26px rgba(170, 140, 255, .25);
+  }
+  #go:disabled { opacity: .6; cursor: default; }
+  #fresh {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+</style>
+<div class="card">
+  <div class="orb"></div>
+  <h1><span id="title">Установка ari</span></h1>
+  <p id="about">ari поставится в выбранную папку. Закладки, история и пароли хранятся отдельно: обновление и удаление их не трогают.</p>
+  <div class="field">
+    <span id="path">…</span>
+    <button id="pick">Изменить</button>
+  </div>
+  <div id="status"></div>
+  <button id="go">Установить</button>
+  <button id="fresh" hidden>Установить в другую папку</button>
+</div>
+<script>
+  const state = window.ARI_STATE || { mode: 'install', path: '' };
+  const path = document.getElementById('path');
+  const go = document.getElementById('go');
+  const status = document.getElementById('status');
+  const title = document.getElementById('title');
+  const about = document.getElementById('about');
+  const pick = document.getElementById('pick');
+  const fresh = document.getElementById('fresh');
+
+  const INSTALL_TITLE = 'Установка ari';
+  const INSTALL_ABOUT = 'ari поставится в выбранную папку. Закладки, история и пароли хранятся отдельно: обновление и удаление их не трогают.';
+
+  path.textContent = state.path;
+  if (state.mode === 'update') {
+    title.textContent = 'Обновление ari';
+    about.textContent =
+      'ari ' + (state.old || '') + ' уже установлена. Поставим версию ' + state.version +
+      ' на её место. Закладки, история и пароли останутся как есть.';
+    pick.hidden = true;
+    go.textContent = 'Обновить';
+    fresh.hidden = false;
+  }
+
+  fresh.onclick = () => {
+    title.textContent = INSTALL_TITLE;
+    about.textContent = INSTALL_ABOUT;
+    pick.hidden = false;
+    go.textContent = 'Установить';
+    fresh.hidden = true;
+    path.textContent = state.default;
+  };
+
+  window.ariPath = (p) => { path.textContent = p; };
+  window.ariError = (m) => { status.textContent = m; go.disabled = false; };
+
+  pick.onclick = () => ipc.postMessage('pick');
+  go.onclick = () => {
+    go.disabled = true;
+    status.textContent = 'Раскладываю файлы…';
+    ipc.postMessage('install ' + path.textContent);
+  };
+</script>
+</html>

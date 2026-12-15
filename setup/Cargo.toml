@@ -1,0 +1,10 @@
+[package]
+name = "ari-setup"
+version = "0.6.6"
+edition = "2021"
+description = "ari setup"
+
+[workspace]
+
+[build-dependencies]
+winresource = "0.1.34"
